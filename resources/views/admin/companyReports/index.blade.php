@@ -397,7 +397,6 @@
                     <thead>
                         <tr>
                             <th>Condutor</th>
-                            <th>NIF</th>
                             <th>Viatura(s)</th>
                             <th style="text-align: right; background: #eeeeee; display: none;">Bruto Uber</th>
                             <th style="text-align: right; background: #eeeeee; display: none;">Bruto Bolt</th>
@@ -435,7 +434,6 @@
                                     data-validation="{{ $driver->current_account ? 'validated' : 'pending' }}"
                                 >
                                     <td>{{ $driver->name }}<br><small class="label {{ $driver->pays_fuel ? 'label-default' : 'label-info' }}">Combustível: {{ $driver->pays_fuel ? 'cobrado' : 'isento' }}</small></td>
-                                    <td>{{ $driver->driver_vat ?? '-' }}</td>
                                     <td>{{ $driver->license_plate ?? '-' }}</td>
                                     <td style="text-align: right; background: #eeeeee; display: none;">{{ number_format($driver->earnings['uber']['uber_gross'] ?? 0, 2) }} <small>€</small></td>
                                     <td style="text-align: right; background: #eeeeee; display: none;">{{ number_format($driver->earnings['bolt']['bolt_gross'] ?? 0, 2) }} <small>€</small></td>

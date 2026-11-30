@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Http\Controllers\Admin\CompanyReportController;
+use App\Models\Driver;
 use PHPUnit\Framework\TestCase;
 
 class CompanyReportPresentationTest extends TestCase
@@ -19,10 +21,40 @@ class CompanyReportPresentationTest extends TestCase
             $contents = file_get_contents(__DIR__.'/../../resources/views/admin/companyReports/'.$view);
 
             $this->assertStringContainsString('Taxa 6%', $contents, $view);
-            $this->assertStringContainsString('NIF', $contents, $view);
-            $this->assertStringContainsString('driver_vat', $contents, $view);
+            if (str_starts_with($view, 'history')) {
+                $this->assertStringContainsString('NIF', $contents, $view);
+            } else {
+                $this->assertStringNotContainsString('NIF</th>', $contents, $view);
+                preg_match('/<thead>\s*<tr>\s*<th[^>]*>Condutor<\/th>(.*?)<\/thead>/s', $contents, $header);
+                preg_match('/<tfoot>(.*?)<\/tfoot>/s', $contents, $footer);
+                $this->assertSame(substr_count($header[0], '<th') - 1, substr_count($footer[1], '<th'), $view);
+            }
             $this->assertStringNotContainsString('Divergente', $contents, $view);
         }
+    }
+
+    public function test_weekly_statement_excludes_empty_inactive_rows_and_keeps_financial_history(): void
+    {
+        $controller = new class extends CompanyReportController {
+            public function displayedDrivers(array $drivers)
+            {
+                return $this->weeklyStatementDrivers($drivers)->pluck('name')->values()->all();
+            }
+        };
+
+        $active = new Driver(['name' => 'Ativo', 'state_id' => 1]);
+        $empty = new Driver(['name' => 'Inativo sem movimentos', 'state_id' => 2]);
+        $balance = new Driver(['name' => 'Inativo com saldo', 'state_id' => 2]);
+        $balance->new_balance = -10;
+        $closed = new Driver(['name' => 'Inativo com extrato', 'state_id' => 2]);
+        $closed->current_account = true;
+        $gross = new Driver(['name' => 'Inativo com ganhos', 'state_id' => 2]);
+        $gross->earnings = collect(['uber' => collect(['uber_gross' => 25.0])]);
+
+        $this->assertSame(
+            ['Ativo', 'Inativo com saldo', 'Inativo com extrato', 'Inativo com ganhos'],
+            $controller->displayedDrivers([$active, $empty, $balance, $closed, $gross])
+        );
     }
 
     public function test_import_reconciliation_is_compact_and_details_are_collapsed(): void

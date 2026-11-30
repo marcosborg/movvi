@@ -66,7 +66,7 @@ class CompanyReportController extends Controller
 
         $sortBy = request()->query('sort_by', 'name');
         $sortDirection = request()->query('sort_direction', 'asc');
-        $drivers = $this->sortCompanyReportDrivers($results['drivers'], $sortBy, $sortDirection);
+        $drivers = $this->sortCompanyReportDrivers($this->weeklyStatementDrivers($results['drivers']), $sortBy, $sortDirection);
 
         return view('admin.companyReports.index')->with([
             'company_id' => $company_id,
@@ -115,6 +115,32 @@ class CompanyReportController extends Controller
         return $sorted->values();
     }
 
+    protected function weeklyStatementDrivers($drivers)
+    {
+        return collect($drivers)->filter(static function (Driver $driver) {
+            if (
+                (!$driver->trashed() && (int) $driver->state_id === 1)
+                || $driver->current_account
+                || $driver->paid_week_locked
+                || $driver->balance_manual_status
+                || data_get($driver, 'receipt_check.receipt_id')
+                || $driver->license_plate
+                || (float) $driver->last_balance !== 0.0
+                || (float) $driver->new_balance !== 0.0
+                || (float) $driver->total !== 0.0
+            ) {
+                return true;
+            }
+
+            return collect($driver->earnings)->only([
+                'uber', 'bolt', 'weekly_km', 'tips_total', 'referral_bonus', 'iva_value', 'percent_value',
+                'car_track', 'fuel_transactions', 'company_paid_charging', 'movvi_charge',
+                'car_hire', 'car_hire_base', 'abatimento_aluguer', 'adjustments',
+                'caucao_recebida', 'caucao_devolvida', 'fleet_management', 'company_expense',
+            ])->flatten()->contains(fn ($amount) => (float) $amount !== 0.0);
+        });
+    }
+
     public function pdf(Request $request, $download = null)
     {
         abort_if(Gate::denies('company_report_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
@@ -159,7 +185,7 @@ class CompanyReportController extends Controller
 
         $sortBy = $request->query('sort_by', 'name');
         $sortDirection = $request->query('sort_direction', 'asc');
-        $drivers = $this->sortCompanyReportDrivers($results['drivers'], $sortBy, $sortDirection);
+        $drivers = $this->sortCompanyReportDrivers($this->weeklyStatementDrivers($results['drivers']), $sortBy, $sortDirection);
 
         return [
             'company' => $company,
