@@ -224,6 +224,7 @@
                 <ul class="muv-list">
                     <li><strong>Receita operacional TVDE:</strong> {{ $fmt($summary['tvde_gross']) }} brutos e {{ $fmt($summary['tvde_net']) }} líquidos após comissões dos operadores.</li>
                     <li><strong>Principal saída operacional:</strong> pagamentos/valores a motoristas de {{ $fmt($summary['driver_payouts']) }}.</li>
+                    <li><strong>Impostos · IVA dos recibos (informativo):</strong> {{ $fmt($summary['driver_invoice_vat']) }}.</li>
                     <li><strong>Investimento e manutenção de frota:</strong> despesas de viaturas de {{ $fmt($summary['vehicle_expenses']) }} no período.</li>
                     <li><strong>Conta Azul:</strong> {{ $report['conta_azul']['live']['available'] ? 'ligação ativa incluída na reconciliação.' : ($report['conta_azul']['live']['message'] ?? 'sem dados live disponíveis.') }}</li>
                 </ul>

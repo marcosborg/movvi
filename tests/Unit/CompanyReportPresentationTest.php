@@ -25,6 +25,8 @@ class CompanyReportPresentationTest extends TestCase
                 $this->assertStringContainsString('NIF', $contents, $view);
             } else {
                 $this->assertStringNotContainsString('NIF</th>', $contents, $view);
+                $this->assertStringContainsString('IVA do recibo', $contents, $view);
+                $this->assertStringContainsString('A transferir com IVA', $contents, $view);
                 preg_match('/<thead>\s*<tr>\s*<th[^>]*>Condutor<\/th>(.*?)<\/thead>/s', $contents, $header);
                 preg_match('/<tfoot>(.*?)<\/tfoot>/s', $contents, $footer);
                 $this->assertSame(substr_count($header[0], '<th') - 1, substr_count($footer[1], '<th'), $view);
@@ -33,7 +35,7 @@ class CompanyReportPresentationTest extends TestCase
         }
     }
 
-    public function test_weekly_statement_excludes_empty_inactive_rows_and_keeps_financial_history(): void
+    public function test_weekly_statement_excludes_inactive_drivers_even_with_financial_history(): void
     {
         $controller = new class extends CompanyReportController {
             public function displayedDrivers(array $drivers)
@@ -52,7 +54,7 @@ class CompanyReportPresentationTest extends TestCase
         $gross->earnings = collect(['uber' => collect(['uber_gross' => 25.0])]);
 
         $this->assertSame(
-            ['Ativo', 'Inativo com saldo', 'Inativo com extrato', 'Inativo com ganhos'],
+            ['Ativo'],
             $controller->displayedDrivers([$active, $empty, $balance, $closed, $gross])
         );
     }

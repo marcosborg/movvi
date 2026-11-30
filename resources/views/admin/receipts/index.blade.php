@@ -59,6 +59,7 @@
                                 <th>
                                     {{ trans('cruds.receipt.fields.amount_transferred') }}
                                 </th>
+                                <th title="Indique o IVA discriminado no recibo. Use 0 para um recibo sem IVA.">IVA do recibo</th>
                                 <th>
                                     {{ trans('cruds.receipt.fields.paid') }}
                                 </th>
@@ -84,6 +85,8 @@
                                         <option value="{{ $item->name }}">{{ $item->name }}</option>
                                         @endforeach
                                     </select>
+                                </td>
+                                <td>
                                 </td>
                                 <td>
                                 </td>
@@ -181,6 +184,7 @@
 { data: 'receipt_value', name: 'receipt_value', sortable: false, searchable: false },
 { data: 'verified', name: 'verified' },
 { data: 'amount_transferred', name: 'amount_transferred'},
+{ data: 'invoice_vat', name: 'invoice_vat', sortable: false, searchable: false },
 { data: 'paid', name: 'paid'},
 { data: 'tvde_week_start_date', name: 'tvde_weeks.start_date' },
 { data: 'created_at', name: 'created_at' },
@@ -241,11 +245,13 @@ table.on('column-visibility.dt', function(e, settings, column, state) {
     checkVerified = (receipt_id) => {
         var receipt_value = $('#receipt_value-' + receipt_id).val();
         var amount_transferred = $('#amount_transferred-' + receipt_id).val();
+        var invoice_vat = $('#invoice_vat-' + receipt_id).val();
         if(receipt_value.length > 0 && amount_transferred.length > 0){
             $('#verified-' + receipt_id).attr('disabled', 'true');
-            $.ajax({url: '/admin/receipts/' + receipt_id + '/verify', method: 'POST', data: {_token: _token, _method: 'PATCH', receipt_value: receipt_value, amount_transferred: amount_transferred}}).then((resp) => {
+            $.ajax({url: '/admin/receipts/' + receipt_id + '/verify', method: 'POST', data: {_token: _token, _method: 'PATCH', receipt_value: receipt_value, amount_transferred: amount_transferred, invoice_vat: invoice_vat}}).then((resp) => {
                 $('#receipt_value-' + receipt_id).attr('disabled', 'true');
                 $('#amount_transferred-' + receipt_id).attr('disabled', 'true');
+                $('#invoice_vat-' + receipt_id).attr('disabled', 'true');
             }).fail((xhr) => { alert(xhr.responseJSON?.message || 'Não foi possível validar o recibo.'); location.reload(); });
         } else {
             alert('Valor do recibo e quantia a transferir obrigatórios.');

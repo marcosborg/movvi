@@ -416,6 +416,8 @@
                             <th style="text-align: right;">Cedência</th>
                             <th style="text-align: right;">Caucao</th>
                             <th style="text-align: right">Valor da semana</th>
+                            <th style="text-align: right">IVA do recibo</th>
+                            <th style="text-align: right" title="Valor da semana mais o IVA registado no recibo validado. O valor efetivamente pago é registado nos recibos.">A transferir com IVA</th>
                             <th style="text-align: right">Último saldo</th>
                             <th style="text-align: right">Novo saldo</th>
                             <th style="text-align: center">Estado saldo</th>
@@ -472,6 +474,8 @@
                                         {{ $driver->caution_display ?? '0,00€' }}
                                     </td>
                                     <td style="text-align: right">{{ number_format($driver->total, 2) }} <small>€</small></td>
+                                    <td style="text-align: right">{{ $driver->invoice_vat !== null ? number_format($driver->invoice_vat, 2, ',', '.') . ' €' : '—' }}</td>
+                                    <td style="text-align: right">{{ $driver->total_with_invoice_vat !== null ? number_format($driver->total_with_invoice_vat, 2, ',', '.') . ' €' : '—' }}</td>
                                     <td style="text-align: right">{{ number_format($driver->last_balance, 2) }} <small>€</small></td>
                                     <td style="text-align: right">{{ number_format($driver->new_balance, 2) }} <small>€</small></td>
                                     <td style="text-align: center">
@@ -504,7 +508,7 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <th>Totais</th>
+                            <th title="Os totais da empresa incluem os movimentos históricos de motoristas inativos.">Totais da empresa</th>
                             <th></th>
                             <th style="text-align: right; background: #eeeeee; display: none;">{{ number_format($totals['gross_uber'], 2) }} <small>&euro;</small></th>
                             <th style="text-align: right; background: #eeeeee; display: none;">{{ number_format($totals['gross_bolt'], 2) }} <small>&euro;</small></th>
@@ -531,6 +535,8 @@
                                 {{ $totals['caution_display'] ?? '0,00&euro;' }}
                             </th>
                             <th style="text-align: right;">{{ number_format($totals['total_drivers'], 2) }} <small>&euro;</small></th>
+                            <th></th>
+                            <th></th>
                             <th></th>
                             <th></th>
                             <th></th>

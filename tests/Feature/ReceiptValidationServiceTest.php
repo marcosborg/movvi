@@ -19,7 +19,7 @@ class ReceiptValidationServiceTest extends TestCase
         DB::purge('sqlite');
         Schema::create('users', function (Blueprint $table) { $table->id(); $table->softDeletes(); });
         Schema::create('drivers', function (Blueprint $table) {
-            $table->id(); $table->unsignedBigInteger('user_id')->nullable(); $table->string('email')->nullable(); $table->softDeletes();
+            $table->id(); $table->unsignedBigInteger('user_id')->nullable(); $table->string('email')->nullable(); $table->unsignedBigInteger('company_id')->nullable(); $table->softDeletes();
         });
         Schema::create('tvde_weeks', function (Blueprint $table) {
             $table->id(); $table->date('start_date'); $table->date('end_date'); $table->softDeletes();
@@ -42,6 +42,7 @@ class ReceiptValidationServiceTest extends TestCase
         Schema::create('media', function (Blueprint $table) {
             $table->id(); $table->string('model_type'); $table->unsignedBigInteger('model_id'); $table->string('collection_name'); $table->unsignedInteger('order_column')->nullable();
         });
+        (require database_path('migrations/2026_11_30_163000_add_invoice_vat_to_receipts_table.php'))->up();
     }
 
     public function test_validation_applies_balance_once_and_updates_future_carry(): void
@@ -60,11 +61,35 @@ class ReceiptValidationServiceTest extends TestCase
         $actor = User::findOrFail(9);
         $service = app(ReceiptValidationService::class);
 
-        $service->validate(Receipt::findOrFail(1), 40, 40, $actor);
-        $service->validate(Receipt::findOrFail(1), 40, 40, $actor);
+        $service->validate(Receipt::findOrFail(1), 40, 49.20, $actor, 9.20);
+        $service->validate(Receipt::findOrFail(1), 40, 49.20, $actor, 10);
 
         $this->assertDatabaseHas('drivers_balances', ['id' => 1, 'new_balance' => 60]);
         $this->assertDatabaseHas('drivers_balances', ['id' => 2, 'last_balance' => 60, 'new_balance' => 110]);
-        $this->assertDatabaseHas('receipts', ['id' => 1, 'verified' => true, 'verified_by' => 9, 'verified_value' => 40]);
+        $this->assertDatabaseHas('receipts', [
+            'id' => 1, 'verified' => true, 'verified_by' => 9, 'verified_value' => 40,
+            'invoice_vat' => 9.20, 'amount_transferred' => 49.20,
+        ]);
+    }
+
+    public function test_tax_totals_use_only_the_latest_verified_receipt_per_driver_and_week(): void
+    {
+        DB::table('drivers')->insert([
+            ['id' => 1, 'company_id' => 10],
+            ['id' => 2, 'company_id' => 20],
+        ]);
+        DB::table('receipts')->insert([
+            ['id' => 1, 'driver_id' => 1, 'tvde_week_id' => 1, 'verified' => true, 'invoice_vat' => 7.50, 'deleted_at' => null],
+            ['id' => 2, 'driver_id' => 1, 'tvde_week_id' => 1, 'verified' => true, 'invoice_vat' => 9.20, 'deleted_at' => null],
+            ['id' => 3, 'driver_id' => 1, 'tvde_week_id' => 1, 'verified' => false, 'invoice_vat' => 12.50, 'deleted_at' => null],
+            ['id' => 4, 'driver_id' => 1, 'tvde_week_id' => 1, 'verified' => true, 'invoice_vat' => 10, 'deleted_at' => now()],
+            ['id' => 5, 'driver_id' => 2, 'tvde_week_id' => 1, 'verified' => true, 'invoice_vat' => 5, 'deleted_at' => null],
+            ['id' => 6, 'driver_id' => 1, 'tvde_week_id' => 2, 'verified' => true, 'invoice_vat' => 20, 'deleted_at' => null],
+            ['id' => 7, 'driver_id' => 2, 'tvde_week_id' => 2, 'verified' => true, 'invoice_vat' => null, 'deleted_at' => null],
+        ]);
+
+        $this->assertEquals(9.20, Receipt::latestVerifiedForWeeks([1], 10)->sum('invoice_vat'));
+        $this->assertEquals(14.20, Receipt::latestVerifiedForWeeks([1], null)->sum('invoice_vat'));
+        $this->assertEquals(0, Receipt::latestVerifiedForWeeks([2], 20)->sum('invoice_vat'));
     }
 }

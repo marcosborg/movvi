@@ -155,6 +155,12 @@
                                 <th style="text-align: right;">{{ number_format($final_total, 2) }} <small>€</small>
                                 </th>
                             </tr>
+                            <tr>
+                                <td>Impostos · IVA dos recibos (informativo)</td>
+                                <td></td>
+                                <td></td>
+                                <td style="text-align: right;">{{ number_format($driver_invoice_vat, 2, ',', '.') }} €</td>
+                            </tr>
                         </tbody>
                     </table>
                     <!--<img src="" style="width: 100%; margin-top: 40px;">-->

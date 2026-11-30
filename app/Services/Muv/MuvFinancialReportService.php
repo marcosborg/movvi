@@ -5,6 +5,7 @@ namespace App\Services\Muv;
 use App\Models\Company;
 use App\Models\ContaAzulConnection;
 use App\Models\ContaAzulVehicleRevenueExport;
+use App\Models\Receipt;
 use App\Models\TvdeWeek;
 use App\Services\ContaAzul\ContaAzulManagerDashboardService;
 use Carbon\Carbon;
@@ -110,6 +111,7 @@ class MuvFinancialReportService
                 'operator_fees' => round($operatorFees, 2),
                 'driver_payouts' => round($driverPayouts, 2),
                 'taxes' => round($taxes, 2),
+                'driver_invoice_vat' => Receipt::latestVerifiedForWeeks($weekIds, $companyId)->sum('invoice_vat'),
                 'fleet_charges' => round($fleetCharges, 2),
                 'vehicle_expenses' => round($vehicleExpenses->sum('amount'), 2),
                 'company_expenses' => round($companyExpenses->sum('amount'), 2),

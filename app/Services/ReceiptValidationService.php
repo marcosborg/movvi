@@ -13,9 +13,9 @@ use Illuminate\Validation\ValidationException;
 
 class ReceiptValidationService
 {
-    public function validate(Receipt $receipt, float $receiptValue, float $amountTransferred, User $actor): Receipt
+    public function validate(Receipt $receipt, float $receiptValue, float $amountTransferred, User $actor, ?float $invoiceVat = null): Receipt
     {
-        [$validatedReceipt, $wasValidatedNow] = DB::transaction(function () use ($receipt, $receiptValue, $amountTransferred, $actor) {
+        [$validatedReceipt, $wasValidatedNow] = DB::transaction(function () use ($receipt, $receiptValue, $amountTransferred, $actor, $invoiceVat) {
             PaidDriverWeek::lockDrivers([$receipt->driver_id]);
             $lockedReceipt = Receipt::query()->lockForUpdate()->findOrFail($receipt->id);
 
@@ -50,6 +50,7 @@ class ReceiptValidationService
             $lockedReceipt->forceFill([
                 'verified' => true,
                 'verified_value' => round($receiptValue, 2),
+                'invoice_vat' => $invoiceVat === null ? null : round($invoiceVat, 2),
                 'amount_transferred' => round($amountTransferred, 2),
                 'verified_at' => now(),
                 'verified_by' => $actor->id,

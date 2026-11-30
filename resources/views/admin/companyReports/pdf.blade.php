@@ -64,6 +64,8 @@
                 <th>Cedência</th>
                 <th>Caucao</th>
                 <th>Total semana</th>
+                <th>IVA do recibo</th>
+                <th>A transferir com IVA</th>
                 <th>Último saldo</th>
                 <th>Novo saldo</th>
                 <th>Estado saldo</th>
@@ -93,6 +95,8 @@
                     </td>
                     <td class="nowrap">{{ $driver->caution_display ?? '0,00€' }}</td>
                     <td class="nowrap">{{ number_format($driver->total ?? 0, 2) }} &euro;</td>
+                    <td class="nowrap">{{ $driver->invoice_vat !== null ? number_format($driver->invoice_vat, 2, ',', '.') . ' €' : '—' }}</td>
+                    <td class="nowrap">{{ $driver->total_with_invoice_vat !== null ? number_format($driver->total_with_invoice_vat, 2, ',', '.') . ' €' : '—' }}</td>
                     <td class="nowrap">{{ number_format($driver->last_balance ?? 0, 2) }} &euro;</td>
                     <td class="nowrap">{{ number_format($driver->new_balance ?? 0, 2) }} &euro;</td>
                     <td class="nowrap">{{ $driver->balance_manual_status_label ?? '-' }}</td>
@@ -101,7 +105,7 @@
         </tbody>
         <tfoot>
             <tr>
-                <th>Totais</th>
+                <th>Totais da empresa</th>
                 <th></th>
                 <th>{{ number_format($totals['net_uber'] ?? 0, 2) }} &euro;</th>
                 <th>{{ number_format($totals['net_bolt'] ?? 0, 2) }} &euro;</th>
@@ -117,6 +121,8 @@
                 <th>{{ number_format($totals['total_car_hire'] ?? 0, 2) }} &euro;</th>
                 <th>{{ $totals['caution_display'] ?? '0,00€' }}</th>
                 <th>{{ number_format($totals['total_drivers'] ?? 0, 2) }} &euro;</th>
+                <th></th>
+                <th></th>
                 <th></th>
                 <th></th>
                 <th></th>

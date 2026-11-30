@@ -6,15 +6,15 @@
 
 <table>
     <tr>
-        <th colspan="21">Extrato de Condutores</th>
+        <th colspan="23">Extrato de Condutores</th>
     </tr>
     <tr>
         <th>Empresa</th>
-        <td colspan="20">{{ $company->name ?? 'Empresa' }}</td>
+        <td colspan="22">{{ $company->name ?? 'Empresa' }}</td>
     </tr>
     <tr>
         <th>Semana</th>
-        <td colspan="20">{{ optional($tvde_week)->start_date }} a {{ optional($tvde_week)->end_date }} (Semana {{ $weekNumber }}/{{ $weekYear }})</td>
+        <td colspan="22">{{ optional($tvde_week)->start_date }} a {{ optional($tvde_week)->end_date }} (Semana {{ $weekNumber }}/{{ $weekYear }})</td>
     </tr>
 </table>
 
@@ -39,6 +39,8 @@
             <th>Abatimento cedência</th>
             <th>Caucao</th>
             <th>Total semana</th>
+            <th>IVA do recibo</th>
+            <th>A transferir com IVA</th>
             <th>Ultimo saldo</th>
             <th>Novo saldo</th>
             <th>Estado saldo</th>
@@ -65,6 +67,8 @@
                 <td>{{ $driver->earnings['abatimento_aluguer'] ?? 0 }}</td>
                 <td>{{ ($driver->earnings['caucao_recebida'] ?? 0) + ($driver->earnings['caucao_devolvida'] ?? 0) }}</td>
                 <td>{{ $driver->total ?? 0 }}</td>
+                <td>{{ $driver->invoice_vat }}</td>
+                <td>{{ $driver->total_with_invoice_vat }}</td>
                 <td>{{ $driver->last_balance ?? 0 }}</td>
                 <td>{{ $driver->new_balance ?? 0 }}</td>
                 <td>{{ $driver->balance_manual_status_label ?? '-' }}</td>
@@ -73,7 +77,7 @@
     </tbody>
     <tfoot>
         <tr>
-            <th>Totais</th>
+            <th>Totais da empresa</th>
             <th></th>
             <th>{{ $totals['net_uber'] ?? 0 }}</th>
             <th>{{ $totals['net_bolt'] ?? 0 }}</th>
@@ -91,6 +95,8 @@
             <th>{{ $totals['total_rent_discounts'] ?? 0 }}</th>
             <th>{{ ($totals['total_caution_received'] ?? 0) + ($totals['total_caution_returned'] ?? 0) }}</th>
             <th>{{ $totals['total_drivers'] ?? 0 }}</th>
+            <th></th>
+            <th></th>
             <th></th>
             <th></th>
             <th></th>

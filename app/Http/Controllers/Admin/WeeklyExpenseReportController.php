@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\CompanyData;
+use App\Models\Receipt;
 
 class WeeklyExpenseReportController extends Controller
 {
@@ -78,6 +79,7 @@ class WeeklyExpenseReportController extends Controller
             'fleet_company_parks' => $data->fleet_company_parks,
             'fleet_earnings' => $data->fleet_earnings,
             'total_company_adjustments' => $data->totals->total_company_adjustments,
+            'driver_invoice_vat' => Receipt::latestVerifiedForWeeks([(int) $tvde_week_id], (int) $company_id)->sum('invoice_vat'),
         ]);
     }
 
@@ -190,6 +192,7 @@ class WeeklyExpenseReportController extends Controller
             'company' => $company,
             'tvde_week' => $tvde_week,
             'chart1' => $chart1,
+            'driver_invoice_vat' => Receipt::latestVerifiedForWeeks([(int) $tvde_week_id], (int) $company_id)->sum('invoice_vat'),
         ])->setOption([
                     'isRemoteEnabled' => true,
                 ]);

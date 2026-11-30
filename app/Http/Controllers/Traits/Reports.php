@@ -427,6 +427,12 @@ trait Reports
 
             $receipt = $weekReceipts->get($driver->id);
             $receiptIsVerified = $receipt && (bool) $receipt->verified;
+            $driver->invoice_vat = $receiptIsVerified && $receipt->invoice_vat !== null
+                ? (float) $receipt->invoice_vat
+                : null;
+            $driver->total_with_invoice_vat = $driver->invoice_vat === null
+                ? null
+                : max(0, round($final_total + $driver->invoice_vat, 2));
             $receivedInAccount = null;
 
             if ($receiptIsVerified) {

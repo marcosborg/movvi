@@ -137,11 +137,15 @@ class ReceiptController extends Controller
                 return '<input id="amount_transferred-' . $row->id . '" type="number" value="' . $row->amount_transferred . '" ' . ($row->verified ? 'disabled' : '') . '>';
             });
 
+            $table->addColumn('invoice_vat', function ($row) {
+                return '<input aria-label="IVA do recibo" id="invoice_vat-' . $row->id . '" type="number" min="0" step="0.01" value="' . e($row->invoice_vat) . '" ' . ($row->verified ? 'disabled' : '') . '>';
+            });
+
             $table->addColumn('tvde_week_start_date', function ($row) {
                 return $row->tvde_week ? $row->tvde_week->start_date : '';
             });
 
-            $table->rawColumns(['actions', 'placeholder', 'driver', 'file', 'receipt_value', 'amount_transferred', 'paid', 'verified', 'tvde_week']);
+            $table->rawColumns(['actions', 'placeholder', 'driver', 'file', 'receipt_value', 'amount_transferred', 'invoice_vat', 'paid', 'verified', 'tvde_week']);
 
             return $table->make(true);
         }
@@ -310,9 +314,16 @@ class ReceiptController extends Controller
         $validated = $request->validate([
             'receipt_value' => ['required', 'numeric', 'min:0'],
             'amount_transferred' => ['required', 'numeric', 'min:0'],
+            'invoice_vat' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
         ]);
 
-        $service->validate($receipt, (float) $validated['receipt_value'], (float) $validated['amount_transferred'], $request->user());
+        $service->validate(
+            $receipt,
+            (float) $validated['receipt_value'],
+            (float) $validated['amount_transferred'],
+            $request->user(),
+            isset($validated['invoice_vat']) ? (float) $validated['invoice_vat'] : null
+        );
 
         return response()->json(['message' => 'Recibo validado com sucesso.']);
     }
