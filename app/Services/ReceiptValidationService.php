@@ -47,6 +47,8 @@ class ReceiptValidationService
                 }
             }
 
+            $invoiceVat ??= $lockedReceipt->driver?->suggestedReceiptVat($receiptValue);
+
             $lockedReceipt->forceFill([
                 'verified' => true,
                 'verified_value' => round($receiptValue, 2),

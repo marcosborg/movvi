@@ -31,6 +31,7 @@ class Driver extends Model
         'tool_card_id',
         'local_id',
         'contract_vat_id',
+        'receipt_vat_rate',
         'start_date',
         'end_date',
         'reason',
@@ -65,7 +66,15 @@ class Driver extends Model
     protected $casts = [
         'half_tolls' => 'boolean',
         'pays_fuel' => 'boolean',
+        'receipt_vat_rate' => 'decimal:2',
     ];
+
+    public function suggestedReceiptVat(float $base): ?float
+    {
+        $rate = (float) $this->receipt_vat_rate;
+
+        return $rate > 0 ? round(max(0, $base) * $rate / 100, 2) : null;
+    }
 
     protected function serializeDate(DateTimeInterface $date)
     {

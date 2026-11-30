@@ -138,7 +138,14 @@ class ReceiptController extends Controller
             });
 
             $table->addColumn('invoice_vat', function ($row) {
-                return '<input aria-label="IVA do recibo" id="invoice_vat-' . $row->id . '" type="number" min="0" step="0.01" value="' . e($row->invoice_vat) . '" ' . ($row->verified ? 'disabled' : '') . '>';
+                $base = $this->receiptBalanceValue($row);
+                $rate = $row->verified ? null : $row->driver?->receipt_vat_rate;
+                $vat = $row->invoice_vat ?? ($rate !== null && $base !== null
+                    ? $row->driver->suggestedReceiptVat((float) $base)
+                    : null);
+
+                return '<input aria-label="IVA do recibo" id="invoice_vat-' . $row->id . '" type="number" min="0" step="0.01"'
+                    . ' value="' . e($vat) . '" data-vat-rate="' . e($rate) . '" ' . ($row->verified ? 'disabled' : '') . '>';
             });
 
             $table->addColumn('tvde_week_start_date', function ($row) {

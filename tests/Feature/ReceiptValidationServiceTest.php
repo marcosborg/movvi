@@ -43,12 +43,14 @@ class ReceiptValidationServiceTest extends TestCase
             $table->id(); $table->string('model_type'); $table->unsignedBigInteger('model_id'); $table->string('collection_name'); $table->unsignedInteger('order_column')->nullable();
         });
         (require database_path('migrations/2026_11_30_163000_add_invoice_vat_to_receipts_table.php'))->up();
+        (require database_path('migrations/2026_11_30_193000_add_receipt_vat_rate_to_drivers_table.php'))->up();
     }
 
-    public function test_validation_applies_balance_once_and_updates_future_carry(): void
+    /** @dataProvider receiptVatCases */
+    public function test_validation_applies_balance_once_and_updates_future_carry(?float $rate, ?float $manualVat, ?float $expectedVat): void
     {
         DB::table('users')->insert(['id' => 9]);
-        DB::table('drivers')->insert(['id' => 1, 'user_id' => null, 'email' => null]);
+        DB::table('drivers')->insert(['id' => 1, 'user_id' => null, 'email' => null, 'receipt_vat_rate' => $rate]);
         DB::table('tvde_weeks')->insert([
             ['id' => 1, 'start_date' => '2026-10-05', 'end_date' => '2026-10-11'],
             ['id' => 2, 'start_date' => '2026-10-12', 'end_date' => '2026-10-18'],
@@ -61,15 +63,25 @@ class ReceiptValidationServiceTest extends TestCase
         $actor = User::findOrFail(9);
         $service = app(ReceiptValidationService::class);
 
-        $service->validate(Receipt::findOrFail(1), 40, 49.20, $actor, 9.20);
+        $service->validate(Receipt::findOrFail(1), 40, 49.20, $actor, $manualVat);
         $service->validate(Receipt::findOrFail(1), 40, 49.20, $actor, 10);
 
         $this->assertDatabaseHas('drivers_balances', ['id' => 1, 'new_balance' => 60]);
         $this->assertDatabaseHas('drivers_balances', ['id' => 2, 'last_balance' => 60, 'new_balance' => 110]);
         $this->assertDatabaseHas('receipts', [
             'id' => 1, 'verified' => true, 'verified_by' => 9, 'verified_value' => 40,
-            'invoice_vat' => 9.20, 'amount_transferred' => 49.20,
+            'invoice_vat' => $expectedVat, 'amount_transferred' => 49.20,
         ]);
+    }
+
+    public function receiptVatCases(): array
+    {
+        return [
+            'automatic VAT for a configured driver' => [23, null, 9.20],
+            'unconfigured driver' => [null, null, null],
+            'manual amount takes precedence' => [23, 8.50, 8.50],
+            'explicit exemption takes precedence' => [23, 0, 0],
+        ];
     }
 
     public function test_tax_totals_use_only_the_latest_verified_receipt_per_driver_and_week(): void

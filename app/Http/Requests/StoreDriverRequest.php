@@ -36,6 +36,7 @@ class StoreDriverRequest extends FormRequest
                 'required',
                 'integer',
             ],
+            'receipt_vat_rate' => ['nullable', 'numeric', 'gt:0', 'max:100', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'start_date' => [
                 'date_format:' . config('panel.date_format'),
                 'required',

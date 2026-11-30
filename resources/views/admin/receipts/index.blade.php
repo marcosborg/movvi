@@ -45,13 +45,13 @@
                                     RF
                                 </th>
                                 <th>
-                                    Valor do recibo
+                                    Saldo atual
                                 </th>
                                 <th>
                                     {{ trans('cruds.receipt.fields.file') }}
                                 </th>
                                 <th>
-                                    Saldo atual
+                                    Valor base do recibo (sem IVA)
                                 </th>
                                 <th>
                                     {{ trans('cruds.receipt.fields.verified') }}
@@ -59,7 +59,7 @@
                                 <th>
                                     {{ trans('cruds.receipt.fields.amount_transferred') }}
                                 </th>
-                                <th title="Indique o IVA discriminado no recibo. Use 0 para um recibo sem IVA.">IVA do recibo</th>
+                                <th title="Preenchido pela taxa de pagamento do motorista, quando configurada. Confirme com o recibo e corrija se necessário.">IVA do recibo</th>
                                 <th>
                                     {{ trans('cruds.receipt.fields.paid') }}
                                 </th>
@@ -242,10 +242,23 @@ table.on('column-visibility.dt', function(e, settings, column, state) {
         }
     }
 
+    $('.datatable-Receipt').on('input', 'input[id^="invoice_vat-"]', function () {
+        this.dataset.manual = this.value !== '' ? 'true' : '';
+    }).on('input', 'input[id^="receipt_value-"]', function () {
+        const receiptId = this.id.slice('receipt_value-'.length);
+        const vat = document.getElementById('invoice_vat-' + receiptId);
+        if (!vat || !vat.dataset.vatRate || vat.dataset.manual === 'true') return;
+
+        const baseCents = Math.round(Math.max(0, Number(this.value)) * 100);
+        const rate = Math.round(Number(vat.dataset.vatRate) * 100);
+        vat.value = this.value === '' ? '' : (Math.round(baseCents * rate / 10000) / 100).toFixed(2);
+    });
+
     checkVerified = (receipt_id) => {
         var receipt_value = $('#receipt_value-' + receipt_id).val();
         var amount_transferred = $('#amount_transferred-' + receipt_id).val();
-        var invoice_vat = $('#invoice_vat-' + receipt_id).val();
+        const vat = document.getElementById('invoice_vat-' + receipt_id);
+        const invoice_vat = vat.dataset.vatRate && vat.dataset.manual !== 'true' ? '' : vat.value;
         if(receipt_value.length > 0 && amount_transferred.length > 0){
             $('#verified-' + receipt_id).attr('disabled', 'true');
             $.ajax({url: '/admin/receipts/' + receipt_id + '/verify', method: 'POST', data: {_token: _token, _method: 'PATCH', receipt_value: receipt_value, amount_transferred: amount_transferred, invoice_vat: invoice_vat}}).then((resp) => {
