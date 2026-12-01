@@ -1292,11 +1292,12 @@ class MobileController extends Controller
             return null;
         }
 
-        $vatFactor = (float) optional($driver->contract_vat)->iva / 100;
-        $rfFactor = (float) optional($driver->contract_vat)->rf / 100;
-        $vat = round(((float) $balance->value) * $vatFactor, 2);
-        $rf = round(-((float) $balance->value) * $rfFactor, 2);
         $openBalance = (float) $balance->new_balance;
+        $vat = $receipt
+            ? (float) ($receipt->invoice_vat ?? 0)
+            : ($driver->suggestedReceiptVat($openBalance) ?? 0.0);
+        $rfFactor = (float) optional($driver->contract_vat)->rf / 100;
+        $rf = round(-((float) $balance->value) * $rfFactor, 2);
         $receiptValue = $receipt
             ? (float) ($receipt->amount_transferred ?? $receipt->verified_value ?? $receipt->value ?? 0)
             : null;
