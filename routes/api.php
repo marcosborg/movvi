@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Admin\SupportTicketController;
 use App\Http\Controllers\Api\V1\CompanyReportApiController;
 use App\Http\Controllers\Api\V1\ContaAzulController;
 use App\Http\Controllers\Api\V1\DriverController;
@@ -78,6 +79,7 @@ Route::group(['prefix' => 'v1', 'as' => 'api.', 'namespace' => 'Api\V1\Admin', '
             Route::post('{inspection}/close', [MobileInspectionController::class, 'close'])->name('close');
         });
         Route::prefix('driver')->name('driver.')->group(function () {
+            Route::post('support-tickets', [SupportTicketController::class, 'storeMobile'])->name('supportTickets.store');
             Route::get('referrals', [MobileDriverReferralController::class, 'index'])->name('referrals.index');
             Route::post('referrals', [MobileDriverReferralController::class, 'store'])->name('referrals.store');
             Route::post('vehicle-plate/recognize', [MobileVehiclePlateController::class, 'recognize'])->name('vehiclePlate.recognize');

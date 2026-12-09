@@ -27,10 +27,10 @@
                                 <th width="10">
 
                                 </th>
-                                <th>
+                                <th class="driver-list-internal">
                                     {{ trans('cruds.driver.fields.id') }}
                                 </th>
-                                <th>
+                                <th class="driver-list-internal">
                                     {{ trans('cruds.driver.fields.user') }}
                                 </th>
                                 <th>
@@ -86,6 +86,9 @@
 <script>
     $(function () {
   let dtButtons = $.extend(true, [], $.fn.dataTable.defaults.buttons)
+  let excelButton = dtButtons.find(button => button.extend === 'excel');
+  excelButton.exportOptions.columns = (index, _data, header) =>
+    !header.classList.contains('driver-list-internal') && table.column(index).visible();
 @can('driver_delete')
   let deleteButtonTrans = '{{ trans('global.datatables.delete') }}';
   let deleteButton = {

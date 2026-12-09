@@ -21,7 +21,7 @@ class ContaAzulOAuthService
             'user_id' => $userId,
         ], now()->addMinutes(config('conta_azul.state_ttl_minutes', 10)));
 
-        return rtrim(config('conta_azul.auth_base_url'), '/') . '/login?' . http_build_query([
+        return config('conta_azul.authorization_url') . '?' . http_build_query([
             'response_type' => 'code',
             'client_id' => config('conta_azul.client_id'),
             'redirect_uri' => $this->resolveRedirectUri(),
@@ -101,12 +101,17 @@ class ContaAzulOAuthService
         $response = Http::asForm()
             ->acceptJson()
             ->withBasicAuth((string) config('conta_azul.client_id'), (string) config('conta_azul.client_secret'))
-            ->post(rtrim(config('conta_azul.auth_base_url'), '/') . '/oauth2/token', $payload);
+            ->post(config('conta_azul.token_url'), $payload);
 
         if ($response->failed()) {
-            throw new \RuntimeException(
-                'Falha ao obter tokens da Conta Azul: ' . $response->status() . ' ' . $response->body()
-            );
+            $message = match (true) {
+                $response->status() === 403 => 'A Conta Azul recusou a autenticação (HTTP 403). Tente novamente mais tarde.',
+                $response->json('error_subtype') === 'invalid_client' => 'A Conta Azul rejeitou as credenciais da integração. Contacte o suporte do Movvi.',
+                $response->json('error') === 'invalid_grant' && $payload['grant_type'] === 'refresh_token' => 'A ligação à Conta Azul precisa de ser autorizada novamente nas definições da empresa.',
+                default => 'Não foi possível autenticar na Conta Azul (HTTP ' . $response->status() . ').',
+            };
+
+            throw new \RuntimeException($message);
         }
 
         return $response;

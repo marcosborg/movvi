@@ -191,6 +191,23 @@ class SupportTicketTest extends TestCase
         $firstTicket = SupportTicket::where('opened_by', $first->id)->firstOrFail();
         $this->assertSame($company->id, $firstTicket->company_id);
 
+        $mobileRoute = route('api.mobile.driver.supportTickets.store');
+        $this->actingAs($owner, 'sanctum')->postJson($mobileRoute, [
+            'subject' => 'Sem perfil de motorista',
+            'message' => 'Preciso de ajuda.',
+        ])->assertForbidden();
+
+        $response = $this->actingAs($first, 'sanctum')->postJson($mobileRoute, [
+            'subject' => 'Retificação de lançamento',
+            'message' => 'Peço que confirmem o lançamento da última semana.',
+            'company_id' => 99999999,
+        ])->assertCreated();
+        $mobileTicket = SupportTicket::where('subject', 'Retificação de lançamento')->firstOrFail();
+        $response->assertJsonPath('number', $mobileTicket->number);
+        $this->assertSame($company->id, $mobileTicket->company_id);
+        $this->assertSame($first->id, $mobileTicket->opened_by);
+        $this->assertSame(SupportTicket::STATUS_AWAITING_TECHNICAL, $mobileTicket->status);
+
         $secondTicket = SupportTicket::create([
             'company_id' => $company->id,
             'opened_by' => $second->id,
@@ -207,6 +224,7 @@ class SupportTicketTest extends TestCase
         $this->actingAs($owner)->get(route('admin.support-tickets.index'))
             ->assertOk()
             ->assertSee($firstTicket->subject)
+            ->assertSee($mobileTicket->subject)
             ->assertSee($secondTicket->subject);
     }
 

@@ -1650,10 +1650,18 @@
                     } else {
                         $ticketCompanyId = optional(auth()->user()->company)->id
                             ?: auth()->user()->driver()->whereNotNull('company_id')->value('company_id');
-                        $ticketQuery->where('company_id', $ticketCompanyId)
-                            ->where('status', \App\Models\SupportTicket::STATUS_AWAITING_CUSTOMER);
+                        $ticketQuery->where('company_id', $ticketCompanyId);
                         if (auth()->user()->hasRole('Driver') || (! auth()->user()->company()->exists() && auth()->user()->driver()->exists())) {
-                            $ticketQuery->where('opened_by', auth()->id());
+                            $ticketQuery->where('status', \App\Models\SupportTicket::STATUS_AWAITING_CUSTOMER)
+                                ->where('opened_by', auth()->id());
+                        } else {
+                            $ticketQuery->where(function ($query) use ($ticketCompanyId) {
+                                $query->where('status', \App\Models\SupportTicket::STATUS_AWAITING_CUSTOMER)
+                                    ->orWhere(function ($query) use ($ticketCompanyId) {
+                                        $query->where('status', \App\Models\SupportTicket::STATUS_AWAITING_TECHNICAL)
+                                            ->whereHas('opener.driver', fn ($driver) => $driver->where('company_id', $ticketCompanyId));
+                                    });
+                            });
                         }
                     }
                     $ticketAttentionCount = $ticketQuery->count();

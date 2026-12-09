@@ -54,7 +54,7 @@
                     <strong>Leitura operacional:</strong>
                     {{ $result['meta']['exclusions']['receipts'] ?? '' }}
                     {{ $result['meta']['exclusions']['reimbursements'] ?? '' }}
-                    <br><strong>Valor comunicado</strong> é o valor enviado para a Conta Azul. <strong>Divergente</strong> significa que o cálculo da semana mudou depois desse envio; use “Corrigir movimento” para atualizar a parcela e a baixa existentes, sem criar outro movimento. A atribuição semanal respeita a viatura usada na data e qualquer correção manual guardada para essa semana.
+                    <br><strong>Valor comunicado</strong> é o valor enviado para a Conta Azul. <strong>Divergente</strong> significa que o cálculo da semana mudou depois desse envio. Clique em “Ver” para conferir a origem do total. Se precisar de alterar o total, corrija o lançamento de origem no Movvi e volte a carregar a semana. “Corrigir movimento” envia o total atual da linha para a parcela e a baixa já existentes. A atribuição semanal respeita a viatura usada na data e qualquer correção manual guardada para essa semana.
                 </div>
                 @if(!empty($result['period']['estimated']))<div class="alert alert-warning">Relatório mensal estimado: semanas repartidas proporcionalmente pelos dias de cada mês.</div>@endif
                 @if(!$month)

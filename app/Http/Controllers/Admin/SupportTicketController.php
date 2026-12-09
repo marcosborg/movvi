@@ -64,9 +64,27 @@ class SupportTicketController extends Controller
             $companyId = $this->companyId($request->user());
         }
         abort_unless($companyId, 403, 'O utilizador não está associado a uma empresa.');
+        $ticket = $this->createTicket($request, $companyId);
+
+        return redirect()->route('admin.support-tickets.show', $ticket)
+            ->with('message', 'Ticket aberto. A equipa técnica foi notificada.');
+    }
+
+    public function storeMobile(Request $request)
+    {
+        $companyId = $request->user()->driver()->whereNotNull('company_id')->value('company_id');
+        abort_unless($companyId, 403, 'A conta não está associada a um motorista de uma empresa.');
+
+        $ticket = $this->createTicket($request, (int) $companyId);
+
+        return response()->json(['number' => $ticket->number], 201);
+    }
+
+    private function createTicket(Request $request, int $companyId): SupportTicket
+    {
         $data = $this->validateMessage($request, true);
 
-        $ticket = DB::transaction(function () use ($request, $companyId, $data) {
+        return DB::transaction(function () use ($request, $companyId, $data) {
             $ticket = SupportTicket::create([
                 'company_id' => $companyId,
                 'opened_by' => $request->user()->id,
@@ -81,9 +99,6 @@ class SupportTicketController extends Controller
             $this->storeAttachments($request, $message);
             return $ticket;
         });
-
-        return redirect()->route('admin.support-tickets.show', $ticket)
-            ->with('message', 'Ticket aberto. A equipa técnica foi notificada.');
     }
 
     public function show(Request $request, SupportTicket $supportTicket)
