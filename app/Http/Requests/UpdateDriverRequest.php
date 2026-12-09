@@ -76,8 +76,9 @@ class UpdateDriverRequest extends FormRequest
             ],
             'citizen_card' => [
                 'string',
-                'nullable',
+                'required',
             ],
+            'birth_date' => ['required', 'date_format:Y-m-d', 'before:today'],
             'citizen_card_expires_at' => [
                 'date_format:' . config('panel.date_format'),
                 'nullable',
@@ -88,7 +89,7 @@ class UpdateDriverRequest extends FormRequest
             ],
             'address' => [
                 'string',
-                'nullable',
+                'required',
             ],
             'zip' => [
                 'string',
@@ -104,8 +105,10 @@ class UpdateDriverRequest extends FormRequest
             ],
             'driver_license' => [
                 'string',
-                'nullable',
+                'required',
             ],
+            'driving_license_issued_at' => ['required', 'date_format:Y-m-d', 'after:birth_date', 'before_or_equal:today'],
+            'driving_license_expires_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:driving_license_issued_at'],
             'tvde_certificate_number' => [
                 'string',
                 'nullable',

@@ -157,8 +157,8 @@
                             <span class="help-block">{{ trans('cruds.driver.fields.payment_vat_helper') }}</span>
                         </div>
                         <div class="form-group {{ $errors->has('citizen_card') ? 'has-error' : '' }}">
-                            <label for="citizen_card">{{ trans('cruds.driver.fields.citizen_card') }}</label>
-                            <input class="form-control" type="text" name="citizen_card" id="citizen_card" value="{{ old('citizen_card', '') }}">
+                            <label class="required" for="citizen_card">Número do documento de identidade</label>
+                            <input class="form-control" type="text" name="citizen_card" id="citizen_card" value="{{ old('citizen_card', '') }}" required>
                             @if($errors->has('citizen_card'))
                                 <span class="help-block" role="alert">{{ $errors->first('citizen_card') }}</span>
                             @endif
@@ -167,6 +167,11 @@
                         @include('admin.documents.partials.expiryDate', [
                             'field' => 'citizen_card_expires_at',
                             'label' => 'Validade do Cartão de Cidadão',
+                        ])
+                        @include('admin.drivers.partials.identityDate', [
+                            'field' => 'birth_date',
+                            'label' => 'Data de nascimento',
+                            'driver' => null,
                         ])
                         <div class="form-group {{ $errors->has('email') ? 'has-error' : '' }}">
                             <label class="required" for="email">{{ trans('cruds.driver.fields.email') }}</label>
@@ -193,8 +198,8 @@
                             <span class="help-block">{{ trans('cruds.driver.fields.swift_helper') }}</span>
                         </div>
                         <div class="form-group {{ $errors->has('address') ? 'has-error' : '' }}">
-                            <label for="address">{{ trans('cruds.driver.fields.address') }}</label>
-                            <input class="form-control" type="text" name="address" id="address" value="{{ old('address', '') }}">
+                            <label class="required" for="address">{{ trans('cruds.driver.fields.address') }}</label>
+                            <input class="form-control" type="text" name="address" id="address" value="{{ old('address', '') }}" required>
                             @if($errors->has('address'))
                                 <span class="help-block" role="alert">{{ $errors->first('address') }}</span>
                             @endif
@@ -229,13 +234,23 @@
                             <span class="help-block">{{ trans('cruds.driver.fields.state_helper') }}</span>
                         </div>
                         <div class="form-group {{ $errors->has('driver_license') ? 'has-error' : '' }}">
-                            <label for="driver_license">{{ trans('cruds.driver.fields.driver_license') }}</label>
-                            <input class="form-control" type="text" name="driver_license" id="driver_license" value="{{ old('driver_license', '') }}">
+                            <label class="required" for="driver_license">Número da carta de condução</label>
+                            <input class="form-control" type="text" name="driver_license" id="driver_license" value="{{ old('driver_license', '') }}" required>
                             @if($errors->has('driver_license'))
                                 <span class="help-block" role="alert">{{ $errors->first('driver_license') }}</span>
                             @endif
                             <span class="help-block">{{ trans('cruds.driver.fields.driver_license_helper') }}</span>
                         </div>
+                        @include('admin.drivers.partials.identityDate', [
+                            'field' => 'driving_license_issued_at',
+                            'label' => 'Data de emissão da carta de condução',
+                            'driver' => null,
+                        ])
+                        @include('admin.documents.partials.expiryDate', [
+                            'field' => 'driving_license_expires_at',
+                            'label' => 'Validade da carta de condução',
+                            'required' => true,
+                        ])
                         <div class="form-group {{ $errors->has('tvde_certificate_number') ? 'has-error' : '' }}">
                             <label for="tvde_certificate_number">{{ trans('cruds.driver.fields.tvde_certificate_number') }}</label>
                             <input class="form-control" type="text" name="tvde_certificate_number" id="tvde_certificate_number" value="{{ old('tvde_certificate_number', '') }}">

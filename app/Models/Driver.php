@@ -14,6 +14,8 @@ class Driver extends Model
 
     public $table = 'drivers';
 
+    protected $hidden = ['birth_date', 'driving_license_issued_at'];
+
     protected $dates = [
         'start_date',
         'end_date',
@@ -38,6 +40,7 @@ class Driver extends Model
         'phone',
         'payment_vat',
         'citizen_card',
+        'birth_date',
         'email',
         'iban',
         'swift',
@@ -46,6 +49,7 @@ class Driver extends Model
         'city',
         'state_id',
         'driver_license',
+        'driving_license_issued_at',
         'tvde_certificate_number',
         'driver_vat',
         'uber_uuid',

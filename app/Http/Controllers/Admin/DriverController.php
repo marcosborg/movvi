@@ -210,7 +210,7 @@ class DriverController extends Controller
             $data = $this->withUserEmailFallback($request->all());
             $driver = Driver::create($data);
             $driver->cards()->sync($request->input('cards', []));
-            $this->saveCitizenCardExpiry($driver, $request->input('citizen_card_expires_at'));
+            $this->saveDocumentExpiries($driver, $request);
         });
 
         return redirect()->route('admin.drivers.index');
@@ -247,22 +247,17 @@ class DriverController extends Controller
         DB::transaction(function () use ($request, $driver) {
             $driver->update($this->withUserEmailFallback($request->all()));
             $driver->cards()->sync($request->input('cards', []));
-            $this->saveCitizenCardExpiry($driver, $request->input('citizen_card_expires_at'));
+            $this->saveDocumentExpiries($driver, $request);
         });
 
         return redirect()->route('admin.drivers.index');
     }
 
-    private function saveCitizenCardExpiry(Driver $driver, ?string $expiry): void
+    private function saveDocumentExpiries(Driver $driver, Request $request): void
     {
         $document = $driver->driverDocuments()->latest('id')->first();
-
-        if (!$document && blank($expiry)) {
-            return;
-        }
-
         ($document ?: new Document(['driver_id' => $driver->id]))
-            ->fill(['citizen_card_expires_at' => $expiry])
+            ->fill($request->safe()->only(['citizen_card_expires_at', 'driving_license_expires_at']))
             ->save();
     }
 
@@ -271,8 +266,9 @@ class DriverController extends Controller
         abort_if(Gate::denies('driver_show'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $driver->load('user', 'card', 'electric', 'tool_card', 'local', 'contract_vat', 'state', 'company', 'driverDocuments', 'driverReceipts', 'adminContracts');
+        $document = $driver->driverDocuments->sortByDesc('id')->first();
 
-        return view('admin.drivers.show', compact('driver'));
+        return view('admin.drivers.show', compact('driver', 'document'));
     }
 
     public function destroy(Driver $driver)

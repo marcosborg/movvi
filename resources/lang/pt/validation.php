@@ -117,5 +117,13 @@ return [
     'dont_allow_first_letter_number' => 'O campo \":entrada\" não pode conter o primeiro caracter como número',
     'exceeds_maximum_number'         => 'O :atributo atingiu o máximo do variáveis',
     'db_column'                      => 'O :atributo só pode conter letras, números, tracinho e não pode começar com números.',
-    'attributes'                     => [],
+    'attributes' => [
+        'address' => 'morada',
+        'birth_date' => 'data de nascimento',
+        'citizen_card' => 'número do documento de identidade',
+        'driver_license' => 'número da carta de condução',
+        'driver_vat' => 'NIF',
+        'driving_license_expires_at' => 'validade da carta de condução',
+        'driving_license_issued_at' => 'data de emissão da carta de condução',
+    ],
 ];

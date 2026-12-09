@@ -211,6 +211,18 @@
                                     </td>
                                 </tr>
                                 <tr>
+                                    <th>Data de nascimento</th>
+                                    <td>{{ $driver->birth_date }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Data de emissão da carta de condução</th>
+                                    <td>{{ $driver->driving_license_issued_at }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Validade da carta de condução</th>
+                                    <td>{{ $document?->driving_license_expires_at }}</td>
+                                </tr>
+                                <tr>
                                     <th>
                                         {{ trans('cruds.driver.fields.tvde_certificate_number') }}
                                     </th>

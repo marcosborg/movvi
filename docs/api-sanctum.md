@@ -89,6 +89,19 @@ Resposta:
 
 ## Rotas autenticadas com `auth:sanctum`
 
+### Cedências no dashboard
+
+`GET /api/v1/company-reports/car-hires?per_page=100` usa o mesmo token Bearer
+de administrador dos relatórios. A resposta JSON tem `data`, com os campos
+`id`, `driver_id`, `amount`, `start_date` e `end_date` de cada cedência.
+Segue `next_page_url` com o mesmo cabeçalho de autenticação até ser `null`.
+
+Uma conta ligada a uma empresa consulta as cedências dessa empresa. O filtro
+`driver_id` limita os resultados ao motorista indicado e `active_on=AAAA-MM-DD`
+inclui cedências cuja data de início ou fim coincida com o dia consultado.
+Mantém a última sincronização bem-sucedida caso a API devolva um erro e
+regista o estado HTTP nos logs do dashboard sem guardar o token.
+
 ### 1. Drivers
 
 ```http

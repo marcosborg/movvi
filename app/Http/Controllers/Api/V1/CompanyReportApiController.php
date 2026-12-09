@@ -20,13 +20,16 @@ class CompanyReportApiController extends Controller
     public function carHires(Request $request)
     {
         abort_unless($this->canViewCompanyReports($request), 403);
-        $company = $this->resolveCompany($request);
-        abort_unless($company, 404, 'Empresa nao encontrada.');
         $filter = $request->validate([
+            'company_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'driver_id' => ['sometimes', 'integer', 'min:1'],
             'active_on' => ['sometimes', 'date_format:Y-m-d'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
+        $ownedCompany = $request->user()->company;
+        abort_if($ownedCompany && isset($filter['company_id']) && (int) $filter['company_id'] !== $ownedCompany->id, 403);
+        $company = $ownedCompany ?? $this->resolveCompany($request);
+        abort_unless($company, 404, 'Empresa nao encontrada.');
 
         return CarHire::whereHas('driver', fn ($query) => $query->withTrashed()->where('company_id', $company->id))
             ->when($filter['driver_id'] ?? null, fn ($query, $id) => $query->where('driver_id', $id))
