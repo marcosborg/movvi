@@ -53,6 +53,27 @@ class ContaAzulOAuthService
 
     public function refresh(ContaAzulConnection $connection): ContaAzulConnection
     {
+        if (! $connection->exists) {
+            return $this->renew($connection);
+        }
+
+        // A refresh token may be rotated by another request while we wait.
+        return Cache::lock('conta-azul-refresh:' . $connection->getKey(), 45)->block(10, function () use ($connection) {
+            $current = $connection->fresh('company');
+            if (! $current || ! $current->refresh_token) {
+                throw new \RuntimeException('Volte a ligar a Conta Azul nas definições da empresa.');
+            }
+            if ($current->access_token && $current->access_token !== $connection->access_token
+                && $current->expires_at?->isFuture()) {
+                return $current;
+            }
+
+            return $this->renew($current);
+        });
+    }
+
+    private function renew(ContaAzulConnection $connection): ContaAzulConnection
+    {
         if (! $connection->refresh_token) {
             throw new \RuntimeException('A ligacao Conta Azul nao tem refresh token guardado.');
         }
@@ -100,18 +121,29 @@ class ContaAzulOAuthService
     {
         $response = Http::asForm()
             ->acceptJson()
+            ->withUserAgent('Movvi/1.0 (+https://movvi.com.pt)')
+            ->withoutRedirecting()
+            ->timeout(20)
             ->withBasicAuth((string) config('conta_azul.client_id'), (string) config('conta_azul.client_secret'))
             ->post(config('conta_azul.token_url'), $payload);
 
-        if ($response->failed()) {
+        if (! $response->successful()) {
             $message = match (true) {
-                $response->status() === 403 => 'A Conta Azul recusou a autenticação (HTTP 403). Tente novamente mais tarde.',
                 $response->json('error_subtype') === 'invalid_client' => 'A Conta Azul rejeitou as credenciais da integração. Contacte o suporte do Movvi.',
                 $response->json('error') === 'invalid_grant' && $payload['grant_type'] === 'refresh_token' => 'A ligação à Conta Azul precisa de ser autorizada novamente nas definições da empresa.',
+                $response->status() === 403 => 'A Conta Azul recusou a autenticação (HTTP 403). Contacte o suporte com a hora da tentativa.',
                 default => 'Não foi possível autenticar na Conta Azul (HTTP ' . $response->status() . ').',
             };
 
+            $reference = $response->header('x-request-id') ?: $response->header('x-amzn-requestid') ?: $response->header('cf-ray');
+            if (is_string($reference) && preg_match('/^[a-zA-Z0-9._:-]{6,100}$/D', $reference)) {
+                $message .= ' Referência ' . $reference . '.';
+            }
             throw new \RuntimeException($message);
+        }
+
+        if (! is_string($response->json('access_token')) || blank($response->json('access_token'))) {
+            throw new \RuntimeException('A Conta Azul não devolveu um token de acesso válido.');
         }
 
         return $response;
@@ -132,7 +164,7 @@ class ContaAzulOAuthService
         $connection->fill([
             'status' => $status,
             'access_token' => $payload['access_token'] ?? null,
-            'refresh_token' => $payload['refresh_token'] ?? null,
+            'refresh_token' => $payload['refresh_token'] ?? (($oauthMeta['last_grant_type'] ?? '') === 'refresh_token' ? $connection->refresh_token : null),
             'token_type' => $payload['token_type'] ?? 'Bearer',
             'scope' => $payload['scope'] ?? config('conta_azul.scope'),
             'expires_at' => Carbon::now()->addSeconds($expiresIn),

@@ -20,16 +20,20 @@
                     <label for="month">ou mês</label>
                     <input type="month" name="month" id="month" class="form-control" value="{{ $month }}">
                 </div>
-                <button class="btn btn-primary" type="submit" style="margin-left: 10px;">Load</button>
+                <button class="btn btn-primary" type="submit" style="margin-left: 10px;">Consultar</button>
                 <a class="btn btn-default" style="margin-left: 10px;" href="{{ route('admin.vehicle-profitabilities.index') }}">
                     Voltar
                 </a>
                 @if($result)
+                    <a class="btn btn-primary" href="{{ route('admin.vehicle-profitabilities.week-pdf', ['download' => 1] + ($month ? ['month' => $month] : ['tvde_week_id' => $weekId])) }}">Descarregar PDF</a>
                     <a class="btn btn-default" style="margin-left: 10px;" href="{{ route('admin.vehicle-profitabilities.week-pdf', $month ? ['month' => $month] : ['tvde_week_id' => $weekId]) }}" target="_blank">
                         Imprimir PDF
                     </a>
                 @endif
             </form>
+            @if($result)
+                <p class="help-block">Pode descarregar o relatório mesmo sem ligação à Conta Azul. A descarga não comunica receitas.</p>
+            @endif
 
             @if(!$companyId)
                 <div class="alert alert-warning" role="alert">

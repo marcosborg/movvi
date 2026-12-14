@@ -129,7 +129,7 @@
             @if($company)
                 <strong>{{ $company->name }}</strong> |
             @endif
-            Semana {{ $weekNumber }}/{{ $weekYear }}
+            @if(!empty($result['period']['estimated']))Mês {{ $result['period']['month'] }}@else Semana {{ $weekNumber }}/{{ $weekYear }}@endif
             | {{ $weekStart ? $weekStart->format('d/m/Y') : '-' }} a {{ $weekEnd ? $weekEnd->format('d/m/Y') : '-' }}
         </p>
     </div>

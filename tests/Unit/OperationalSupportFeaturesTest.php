@@ -56,15 +56,14 @@ class OperationalSupportFeaturesTest extends TestCase
         $this->assertStringNotContainsString('number_format($total_gross', $view);
     }
 
-    public function test_vehicle_profitability_has_an_explicit_all_vehicles_link(): void
+    public function test_fleet_button_submits_the_selected_week_instead_of_linking_to_the_previous_week(): void
     {
         $view = file_get_contents(__DIR__.'/../../resources/views/admin/vehicleProfitability/detail.blade.php');
-        $controller = file_get_contents(__DIR__.'/../../app/Http/Controllers/Admin/VehicleProfitabilityController.php');
-
-        $this->assertStringContainsString('Todas as viaturas', $view);
         $this->assertStringContainsString('value="all"', $view);
-        $this->assertStringContainsString("['tvde_week_id' => \$weekId]", $view);
-        $this->assertStringContainsString("\$vehicleSelection === 'all'", $controller);
+        $this->assertMatchesRegularExpression(
+            '~<form method="GET"[^>]*>.*?<select name="tvde_week_id".*?<button type="submit"[^>]*formaction="[^"]*admin.vehicle-profitabilities.week[^"]*">Todas as viaturas</button>.*?</form>~s',
+            $view
+        );
     }
 
     public function test_vehicle_expense_forms_and_list_include_supplier(): void

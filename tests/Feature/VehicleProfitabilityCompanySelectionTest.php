@@ -64,6 +64,24 @@ class VehicleProfitabilityCompanySelectionTest extends TestCase
         $this->assertNull(session('company_id'));
     }
 
+    public function test_week_alone_opens_fleet_report_and_pdf_can_be_downloaded_without_conta_azul(): void
+    {
+        \Illuminate\Support\Facades\Gate::shouldReceive('denies')->with('vehicle_profitability_access')->andReturn(false);
+        $controller = app(VehicleProfitabilityController::class);
+        $response = $controller->index(\Illuminate\Http\Request::create('/', 'GET', ['tvde_week_id' => 63]));
+        $this->assertSame(route('admin.vehicle-profitabilities.week', ['tvde_week_id' => 63]), $response->getTargetUrl());
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.vehicleProfitability.week-pdf', [
+            'result' => ['week' => ['start_date' => '2026-11-23', 'end_date' => '2026-11-29']], 'company' => null,
+        ]);
+        $method = new ReflectionMethod($controller, 'sendPdf');
+        foreach ([1 => 'attachment', 0 => 'inline'] as $download => $mode) {
+            $request = \Illuminate\Http\Request::create('/', 'GET', compact('download'));
+            $result = $method->invoke($controller, $request, $pdf, 'test.pdf');
+            $this->assertStringStartsWith($mode, $result->headers->get('Content-Disposition'));
+            $this->assertStringStartsWith('%PDF-', $result->getContent());
+        }
+    }
+
     private function selectedCompanyId(): ?int
     {
         session()->forget('company_id');

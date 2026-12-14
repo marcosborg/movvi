@@ -43,6 +43,7 @@ class ContaAzulClient
 
         if ($this->shouldRefresh($connection)) {
             $connection = $this->oauthService->refresh($connection);
+            $company->setRelation('conta_azul_connection', $connection);
         }
 
         return $connection;
@@ -240,7 +241,7 @@ class ContaAzulClient
         $connection = $this->requireConnectionForCompany($company);
         $url = rtrim(config('conta_azul.api_base_url'), '/') . $path;
 
-        $response = Http::acceptJson()
+        $response = Http::acceptJson()->withUserAgent('Movvi/1.0 (+https://movvi.com.pt)')
             ->withToken((string) $connection->access_token)
             ->send($method, $url, [
                 'query' => $query,
@@ -248,8 +249,9 @@ class ContaAzulClient
 
         if ($response->status() === 401) {
             $connection = $this->oauthService->refresh($connection);
+            $company->setRelation('conta_azul_connection', $connection);
 
-            $response = Http::acceptJson()
+            $response = Http::acceptJson()->withUserAgent('Movvi/1.0 (+https://movvi.com.pt)')
                 ->withToken((string) $connection->access_token)
                 ->send($method, $url, [
                     'query' => $query,
@@ -279,7 +281,7 @@ class ContaAzulClient
         $connection = $this->requireConnectionForCompany($company);
         $url = rtrim(config('conta_azul.api_base_url'), '/') . $path;
 
-        $response = Http::acceptJson()
+        $response = Http::acceptJson()->withUserAgent('Movvi/1.0 (+https://movvi.com.pt)')
             ->withToken((string) $connection->access_token)
             ->send($method, $url, [
                 'json' => $payload,
@@ -287,8 +289,9 @@ class ContaAzulClient
 
         if ($response->status() === 401) {
             $connection = $this->oauthService->refresh($connection);
+            $company->setRelation('conta_azul_connection', $connection);
 
-            $response = Http::acceptJson()
+            $response = Http::acceptJson()->withUserAgent('Movvi/1.0 (+https://movvi.com.pt)')
                 ->withToken((string) $connection->access_token)
                 ->send($method, $url, [
                     'json' => $payload,

@@ -33,7 +33,7 @@ class VehicleProfitabilityController extends Controller
         $weekId = (int) $request->input('tvde_week_id');
         $vehicleId = ctype_digit($vehicleSelection) ? (int) $vehicleSelection : 0;
 
-        if ($vehicleSelection === 'all' && $weekId) {
+        if (in_array($vehicleSelection, ['', 'all'], true) && $weekId) {
             return redirect()->route('admin.vehicle-profitabilities.week', ['tvde_week_id' => $weekId]);
         }
 
@@ -272,11 +272,12 @@ class VehicleProfitabilityController extends Controller
 
         $result = VehicleProfitabilityService::make($vehicleId, $weekId);
 
-        return Pdf::loadView('admin.vehicleProfitability.pdf', [
+        $pdf = Pdf::loadView('admin.vehicleProfitability.pdf', [
             'result' => $result,
         ])->setOption([
             'isRemoteEnabled' => true,
-        ])->stream('vehicle-profitability.pdf');
+        ]);
+        return $this->sendPdf($request, $pdf, 'vehicle-profitability.pdf');
     }
 
     public function weekPdf(Request $request)
@@ -291,9 +292,9 @@ class VehicleProfitabilityController extends Controller
             abort_unless(preg_match('/^\d{4}-\d{2}$/', $month), 422, 'Selecione um mês válido.');
             $result = app(VehicleProfitabilityPeriodService::class)->month($month, $companyId);
             $company = $companyId ? Company::find($companyId) : null;
-            return Pdf::loadView('admin.vehicleProfitability.week-pdf', compact('result', 'company'))
-                ->setOption(['isRemoteEnabled' => true])->setPaper('a4', 'landscape')
-                ->stream('vehicle-profitability-month-' . $month . '.pdf');
+            $pdf = Pdf::loadView('admin.vehicleProfitability.week-pdf', compact('result', 'company'))
+                ->setOption(['isRemoteEnabled' => true])->setPaper('a4', 'landscape');
+            return $this->sendPdf($request, $pdf, 'vehicle-profitability-month-' . $month . '.pdf');
         }
 
         if (! $weekId) {
@@ -308,12 +309,18 @@ class VehicleProfitabilityController extends Controller
         $result = VehicleProfitabilityService::makeWeek($weekId, $companyId);
         $company = $companyId ? Company::find($companyId) : null;
 
-        return Pdf::loadView('admin.vehicleProfitability.week-pdf', [
+        $pdf = Pdf::loadView('admin.vehicleProfitability.week-pdf', [
             'result' => $result,
             'company' => $company,
         ])->setOption([
             'isRemoteEnabled' => true,
-        ])->setPaper('a4', 'landscape')->stream($this->weekPdfFilename($week));
+        ])->setPaper('a4', 'landscape');
+        return $this->sendPdf($request, $pdf, $this->weekPdfFilename($week));
+    }
+
+    private function sendPdf(Request $request, $pdf, string $filename)
+    {
+        return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }
 
     protected function weekPdfFilename(TvdeWeek $week): string
