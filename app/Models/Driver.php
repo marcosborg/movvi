@@ -73,6 +73,31 @@ class Driver extends Model
         'receipt_vat_rate' => 'decimal:2',
     ];
 
+    public function scopeMatchingIdentity($query, string $keyword)
+    {
+        $keyword = trim($keyword);
+        foreach (['d/m/Y', 'd-m-Y', 'Y-m-d'] as $format) {
+            $date = \DateTimeImmutable::createFromFormat('!' . $format, $keyword);
+            if ($date && $date->format($format) === $keyword) {
+                return $query->where('drivers.birth_date', $date->format('Y-m-d'));
+            }
+        }
+
+        $number = strtoupper(str_replace([' ', '-', '.', '/'], '', $keyword));
+        if (! preg_match('/^[A-Z0-9]+$/D', $number)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function ($identity) use ($number) {
+            foreach (['driver_vat', 'driver_license', 'tvde_certificate_number'] as $field) {
+                $identity->orWhereRaw(
+                    "UPPER(REPLACE(REPLACE(REPLACE(REPLACE(drivers.$field, ' ', ''), '-', ''), '.', ''), '/', '')) LIKE ?",
+                    ['%' . $number . '%']
+                );
+            }
+        });
+    }
+
     public function suggestedReceiptVat(float $base): ?float
     {
         $rate = (float) $this->receipt_vat_rate;

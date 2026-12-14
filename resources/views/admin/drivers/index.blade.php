@@ -21,6 +21,7 @@
                     {{ trans('cruds.driver.title_singular') }} {{ trans('global.list') }}
                 </div>
                 <div class="panel-body">
+                    <p class="text-muted">Também pode pesquisar por NIF, carta de condução, certificado TVDE ou data de nascimento (DD/MM/AAAA).</p>
                     <table class=" table table-bordered table-striped table-hover ajaxTable datatable datatable-Driver">
                         <thead>
                             <tr>
@@ -127,7 +128,7 @@
     aaSorting: [],
     ajax: "{{ route('admin.drivers.index') }}",
     columns: [
-      { data: 'placeholder', name: 'placeholder' },
+      { data: 'placeholder', name: 'identity_search', searchable: true, orderable: false },
 { data: 'id', name: 'id' },
 { data: 'user_name', name: 'user.name' },
 { data: 'user.email', name: 'user.email' },

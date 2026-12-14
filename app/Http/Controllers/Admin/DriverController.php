@@ -38,6 +38,9 @@ class DriverController extends Controller
                 'vehicles:id,driver_id,license_plate',
                 'activeVehicleUsages.vehicle_item:id,license_plate',
             ])->select(sprintf('%s.*', (new Driver)->table));
+            if ($companyId = (int) session('company_id')) {
+                $query->where('drivers.company_id', $companyId);
+            }
             $table = Datatables::of($query);
 
             $table->addColumn('placeholder', '&nbsp;');
@@ -150,6 +153,9 @@ class DriverController extends Controller
                     ->unique()
                     ->sort()
                     ->implode(', ');
+            });
+            $table->filterColumn('identity_search', function ($query, $keyword) {
+                $query->matchingIdentity($keyword);
             });
             $table->filterColumn('active_vehicle_plates', function ($query, $keyword) {
                 $query->where(function ($driverQuery) use ($keyword) {

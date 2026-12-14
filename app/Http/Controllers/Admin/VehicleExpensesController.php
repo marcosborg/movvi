@@ -136,7 +136,7 @@ class VehicleExpensesController extends Controller
 
     public function update(UpdateVehicleExpenseRequest $request, VehicleExpense $vehicleExpense)
     {
-        $vehicleExpense->update($this->expenseData($request));
+        $vehicleExpense->update($this->expenseData($request, $vehicleExpense->vehicle_item_id));
 
         if (count($vehicleExpense->files) > 0) {
             foreach ($vehicleExpense->files as $media) {
@@ -212,7 +212,6 @@ class VehicleExpensesController extends Controller
 
     private function activeVehicleItems(?int $includeVehicleId = null)
     {
-        $now = now();
         $companyId = session()->get('company_id');
 
         return VehicleItem::query()
@@ -221,24 +220,6 @@ class VehicleExpensesController extends Controller
                 $query->whereNull('suspended')->orWhere('suspended', false);
                 if ($includeVehicleId) {
                     $query->orWhere('vehicle_items.id', $includeVehicleId);
-                }
-            })
-            ->where(function ($vehicleQuery) use ($now, $includeVehicleId) {
-                $vehicleQuery->whereHas('vehicle_usage', function ($query) use ($now) {
-                    $query->where('start_date', '<=', $now)
-                        ->where(function ($dateQuery) use ($now) {
-                            $dateQuery->whereNull('end_date')->orWhere('end_date', '>=', $now);
-                        })
-                        ->where(function ($usageQuery) {
-                            $usageQuery->where('usage_exceptions', 'usage')
-                                ->orWhere(function ($legacyQuery) {
-                                    $legacyQuery->whereNull('usage_exceptions')->whereNotNull('driver_id');
-                                });
-                        });
-                });
-
-                if ($includeVehicleId) {
-                    $vehicleQuery->orWhere('vehicle_items.id', $includeVehicleId);
                 }
             })
             ->orderBy('license_plate');
@@ -254,9 +235,16 @@ class VehicleExpensesController extends Controller
             ->orderBy('license_plate');
     }
 
-    private function expenseData(Request $request): array
+    private function expenseData(Request $request, ?int $existingVehicleId = null): array
     {
         $data = $request->except(['files', 'ck-media']);
+        $request->validate([
+            'vehicle_item_id' => ['nullable', 'integer', function ($attribute, $value, $fail) use ($existingVehicleId) {
+                if (! $this->activeVehicleItems($existingVehicleId)->whereKey($value)->exists()) {
+                    $fail('Selecione uma viatura disponível nesta empresa.');
+                }
+            }],
+        ]);
         if ($request->has('vehicle_item_id')) {
             $data['vehicle_item_id'] = $request->filled('vehicle_item_id')
                 ? (int) $request->input('vehicle_item_id')

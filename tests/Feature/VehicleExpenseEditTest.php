@@ -50,16 +50,18 @@ class VehicleExpenseEditTest extends TestCase
         ]);
 
         session()->put('company_id', 20);
-        Gate::before(static fn ($user, $ability) => $ability === 'vehicle_expense_edit' ? true : null);
+        Gate::before(static fn ($user, $ability) => in_array($ability, ['vehicle_expense_edit', 'vehicle_expense_create'], true) ? true : null);
         $this->actingAs(new User());
         $controller = app(VehicleExpensesController::class);
 
+        $this->assertSame(['', 2, 4], $controller->create()->getData()['vehicle_items']->keys()->all());
+
         $linked = $controller->edit(new VehicleExpense(['vehicle_item_id' => 1]))->getData();
         $this->assertSame('AA-01-AA', $linked['vehicleExpense']->vehicle_item->license_plate);
-        $this->assertSame(['', 1, 2], $linked['vehicle_items']->keys()->all());
+        $this->assertSame(['', 1, 2, 4], $linked['vehicle_items']->keys()->all());
 
         $general = $controller->edit(new VehicleExpense())->getData();
         $this->assertNull($general['vehicleExpense']->vehicle_item);
-        $this->assertSame(['', 2], $general['vehicle_items']->keys()->all());
+        $this->assertSame(['', 2, 4], $general['vehicle_items']->keys()->all());
     }
 }

@@ -39,6 +39,38 @@ class DriverIdentityFieldsTest extends TestCase
         }
     }
 
+    public function test_identity_search_is_scoped_and_keeps_birth_date_private(): void
+    {
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'database.connections.sqlite.url' => null]);
+        DB::purge('sqlite');
+        Schema::create('drivers', function (Blueprint $table) {
+            $table->id();
+            $table->integer('company_id');
+            $table->string('driver_vat');
+            $table->string('driver_license');
+            $table->string('tvde_certificate_number');
+            $table->date('birth_date');
+            $table->softDeletes();
+        });
+        foreach ([1, 2] as $company) {
+            DB::table('drivers')->insert([
+                'company_id' => $company, 'driver_vat' => '123 456 789', 'driver_license' => 'PT-234.123',
+                'tvde_certificate_number' => '345/TVDE', 'birth_date' => '1985-03-20',
+            ]);
+        }
+        foreach (['123456789', '123 456 789', 'pt234123', '345-TVDE', '20/03/1985', '1985-03-20', '31/02/1985'] as $term) {
+            request()->merge([
+                'columns' => [['data' => 'placeholder', 'name' => 'identity_search', 'searchable' => 'true']],
+                'search' => ['value' => $term],
+            ]);
+            $rows = \Yajra\DataTables\Facades\DataTables::of(Driver::where('company_id', 1))
+                ->filterColumn('identity_search', fn ($query, $keyword) => $query->matchingIdentity($keyword))
+                ->make(true)->getData(true)['data'];
+            $this->assertSame($term === '31/02/1985' ? [] : [1], array_column($rows, 'id'), $term);
+            $this->assertSame([], array_column($rows, 'birth_date'));
+        }
+    }
+
     public function test_migration_preserves_existing_drivers_and_new_dates_stay_out_of_serialized_data(): void
     {
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
