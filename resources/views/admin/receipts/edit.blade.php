@@ -9,7 +9,7 @@
                     {{ trans('global.edit') }} {{ trans('cruds.receipt.title_singular') }}
                 </div>
                 <div class="panel-body">
-                    <form method="POST" action="{{ route("admin.receipts.update", [$receipt->id]) }}" enctype="multipart/form-data">
+                    <form data-session-check method="POST" action="{{ route("admin.receipts.update", [$receipt->id]) }}" enctype="multipart/form-data">
                         @method('PUT')
                         @csrf
                         <div class="form-group {{ $errors->has('driver') ? 'has-error' : '' }}">
@@ -105,12 +105,14 @@
 @endsection
 
 @section('scripts')
+@include('partials.formSession')
 <script>
     Dropzone.options.fileDropzone = {
     url: '{{ route('admin.receipts.storeMedia') }}',
     maxFilesize: 2, // MB
     maxFiles: 1,
     addRemoveLinks: true,
+    accept: checkUploadSession,
     headers: {
       'X-CSRF-TOKEN': "{{ csrf_token() }}"
     },
@@ -141,7 +143,7 @@
          if ($.type(response) === 'string') {
              var message = response //dropzone sends it's own error messages in string
          } else {
-             var message = response.errors.file
+             var message = response.errors?.file || response.message || "Não foi possível carregar o ficheiro."
          }
          file.previewElement.classList.add('dz-error')
          _ref = file.previewElement.querySelectorAll('[data-dz-errormessage]')

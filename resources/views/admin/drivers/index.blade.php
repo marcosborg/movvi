@@ -21,6 +21,24 @@
                     {{ trans('cruds.driver.title_singular') }} {{ trans('global.list') }}
                 </div>
                 <div class="panel-body">
+                    <div class="row">
+                        <div class="col-sm-4 form-group">
+                            <label for="driver-state">Estado</label>
+                            <select class="form-control" id="driver-state">
+                                <option value="">Todos</option>
+                                <option value="1">Ativos</option>
+                                <option value="2">Inativos</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-4 form-group">
+                            <label for="driver-assignment">Viatura</label>
+                            <select class="form-control" id="driver-assignment">
+                                <option value="">Todos</option>
+                                <option value="with">Com viatura atribuída</option>
+                                <option value="without">Sem viatura atribuída</option>
+                            </select>
+                        </div>
+                    </div>
                     <p class="text-muted">Também pode pesquisar por NIF, carta de condução, certificado TVDE ou data de nascimento (DD/MM/AAAA).</p>
                     <table class=" table table-bordered table-striped table-hover ajaxTable datatable datatable-Driver">
                         <thead>
@@ -126,7 +144,13 @@
     serverSide: true,
     retrieve: true,
     aaSorting: [],
-    ajax: "{{ route('admin.drivers.index') }}",
+    ajax: {
+      url: "{{ route('admin.drivers.index') }}",
+      data: function (params) {
+        params.driver_state = $('#driver-state').val();
+        params.assignment = $('#driver-assignment').val();
+      }
+    },
     columns: [
       { data: 'placeholder', name: 'identity_search', searchable: true, orderable: false },
 { data: 'id', name: 'id' },
@@ -150,6 +174,7 @@
     lengthMenu: [[100, 250, 500, -1], [100, 250, 500, 'Todos']],
   };
   let table = $('.datatable-Driver').DataTable(dtOverrideGlobals);
+  $('#driver-state, #driver-assignment').on('change', function () { table.ajax.reload(); });
   $('a[data-toggle="tab"]').on('shown.bs.tab click', function(e){
       $($.fn.dataTable.tables(true)).DataTable()
           .columns.adjust();

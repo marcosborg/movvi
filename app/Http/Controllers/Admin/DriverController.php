@@ -41,6 +41,7 @@ class DriverController extends Controller
             if ($companyId = (int) session('company_id')) {
                 $query->where('drivers.company_id', $companyId);
             }
+            $query->directoryFilters($request->input('driver_state'), $request->input('assignment'));
             $table = Datatables::of($query);
 
             $table->addColumn('placeholder', '&nbsp;');
@@ -246,6 +247,23 @@ class DriverController extends Controller
         $document = $driver->driverDocuments()->latest('id')->first();
 
         return view('admin.drivers.edit', compact('cards', 'companies', 'contract_vats', 'document', 'driver', 'electrics', 'tool_cards', 'locals', 'states', 'users'));
+    }
+
+    public function deactivate(Request $request, Driver $driver)
+    {
+        abort_unless(Gate::allows('driver_edit'), 403);
+        $user = $request->user();
+        $companyId = (int) $request->session()->get('company_id');
+        if (!$user->is_admin && $user->company) {
+            abort_if($companyId && $companyId !== (int) $user->company->id, 403);
+            $companyId = (int) $user->company->id;
+        }
+        abort_unless($companyId ? $companyId === (int) $driver->company_id : $user->is_admin, 403);
+
+        $driver->state_id = 2;
+        $driver->save();
+
+        return redirect()->route('admin.drivers.index')->with('message', 'Motorista desativado.');
     }
 
     public function update(UpdateDriverRequest $request, Driver $driver)

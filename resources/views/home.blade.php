@@ -310,7 +310,7 @@
                         </tbody>
                     </table>
                     @if ($driver_balance && $driver_balance->new_balance > 0)
-                    <form method="POST" action="{{ route("admin.receipts.store") }}" enctype="multipart/form-data">
+                    <form data-session-check method="POST" action="{{ route("admin.receipts.store") }}" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="driver_id" value="{{ $driver_id }}">
                         <input type="hidden" name="tvde_week_id" value="{{ $tvde_week_id }}">
@@ -363,7 +363,7 @@
                         </div>
                     </form>
                     @if (!$expenseReceipt)
-                    <form method="POST" action="{{ route("admin.expense-receipts.store") }}" enctype="multipart/form-data">
+                    <form data-session-check method="POST" action="{{ route("admin.expense-receipts.store") }}" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="driver_id" value="{{ $driver_id }}">
                         <input type="hidden" name="tvde_week_id" value="{{ $tvde_week_id }}">
@@ -402,7 +402,7 @@
                         </div>
                     </form>
                     @else
-                    <form method="POST" action="{{ route("admin.expense-receipts.update", [$expenseReceipt->id]) }}" enctype="multipart/form-data">
+                    <form data-session-check method="POST" action="{{ route("admin.expense-receipts.update", [$expenseReceipt->id]) }}" enctype="multipart/form-data">
                         @method('PUT')
                         @csrf
                         <input type="hidden" name="driver_id" value="{{ $driver_id }}">
@@ -450,7 +450,7 @@
                     </div>
                     @endif
                     <hr>
-                    <form method="POST" action="{{ route("admin.reimbursements.store") }}" enctype="multipart/form-data">
+                    <form data-session-check method="POST" action="{{ route("admin.reimbursements.store") }}" enctype="multipart/form-data">
                         @csrf
                         <div class="form-group {{ $errors->has('file') ? 'has-error' : '' }}">
                             <label class="required" for="file">Devolução de valores</label>
@@ -522,6 +522,7 @@
 </style>
 @endsection
 @section('scripts')
+@include('partials.formSession')
 @parent
 <script src="https://malsup.github.io/jquery.form.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -568,6 +569,7 @@
         , maxFilesize: 10, // MB
         maxFiles: 1
         , addRemoveLinks: true
+        , accept: checkUploadSession
         , headers: {
             'X-CSRF-TOKEN': "{{ csrf_token() }}"
         }
@@ -599,7 +601,7 @@
             if ($.type(response) === 'string') {
                 var message = response //dropzone sends it's own error messages in string
             } else {
-                var message = response.errors.file
+                var message = response.errors?.file || response.message || "Não foi possível carregar o ficheiro."
             }
             file.previewElement.classList.add('dz-error')
             _ref = file.previewElement.querySelectorAll('[data-dz-errormessage]')
@@ -621,6 +623,7 @@ Dropzone.options.receiptsDropzone = {
     url: '{{ route('admin.expense-receipts.storeMedia') }}',
     maxFilesize: 5, // MB
     addRemoveLinks: true,
+    accept: checkUploadSession,
     headers: {
       'X-CSRF-TOKEN': "{{ csrf_token() }}"
     },
@@ -657,7 +660,7 @@ Dropzone.options.receiptsDropzone = {
          if ($.type(response) === 'string') {
              var message = response //dropzone sends it's own error messages in string
          } else {
-             var message = response.errors.file
+             var message = response.errors?.file || response.message || "Não foi possível carregar o ficheiro."
          }
          file.previewElement.classList.add('dz-error')
          _ref = file.previewElement.querySelectorAll('[data-dz-errormessage]')
@@ -678,6 +681,7 @@ Dropzone.options.receiptsDropzone = {
     url: '{{ route('admin.expense-receipts.storeMedia') }}',
     maxFilesize: 5, // MB
     addRemoveLinks: false,
+    accept: checkUploadSession,
     headers: {
       'X-CSRF-TOKEN': "{{ csrf_token() }}"
     },
@@ -714,7 +718,7 @@ Dropzone.options.receiptsDropzone = {
          if ($.type(response) === 'string') {
              var message = response //dropzone sends it's own error messages in string
          } else {
-             var message = response.errors.file
+             var message = response.errors?.file || response.message || "Não foi possível carregar o ficheiro."
          }
          file.previewElement.classList.add('dz-error')
          _ref = file.previewElement.querySelectorAll('[data-dz-errormessage]')
@@ -735,6 +739,7 @@ Dropzone.options.receiptsDropzone = {
     maxFilesize: 2, // MB
     maxFiles: 1,
     addRemoveLinks: true,
+    accept: checkUploadSession,
     headers: {
       'X-CSRF-TOKEN': "{{ csrf_token() }}"
     },
@@ -766,7 +771,7 @@ Dropzone.options.receiptsDropzone = {
          if ($.type(response) === 'string') {
              var message = response //dropzone sends it's own error messages in string
          } else {
-             var message = response.errors.file
+             var message = response.errors?.file || response.message || "Não foi possível carregar o ficheiro."
          }
          file.previewElement.classList.add('dz-error')
          _ref = file.previewElement.querySelectorAll('[data-dz-errormessage]')

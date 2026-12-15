@@ -23,6 +23,7 @@ Route::post('/transfers-tours/form', [WebsiteController::class, 'submitTransferF
 // Utilitário de cópia de base de dados (protegido por token)
 Route::get('db-copy/latest-500', 'DatabaseCopyController@copyLatest');
 
+Route::get('form-session', 'FormSessionController')->name('form-session');
 Auth::routes(['register' => false]);
 
 Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'middleware' => ['auth', 'prevent-writes-while-impersonating']], function () {
@@ -253,6 +254,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'mi
     Route::delete('drivers/destroy', 'DriverController@massDestroy')->name('drivers.massDestroy');
     Route::post('drivers/parse-csv-import', 'DriverController@parseCsvImport')->name('drivers.parseCsvImport');
     Route::post('drivers/process-csv-import', 'DriverController@processCsvImport')->name('drivers.processCsvImport');
+    Route::patch('drivers/{driver}/deactivate', 'DriverController@deactivate')->name('drivers.deactivate');
     Route::resource('drivers', 'DriverController');
 
     // Card

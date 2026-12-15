@@ -235,6 +235,21 @@ class Driver extends Model
         return $this->hasOne(DriverReferral::class, 'referred_driver_id');
     }
 
+    public function scopeDirectoryFilters($query, $state, $assignment)
+    {
+        if (in_array($state, ['1', '2'], true)) {
+            $query->where('drivers.state_id', $state);
+        }
+        // Keep both sources of the plates column within the company scope.
+        if ($assignment === 'with') {
+            $query->where(fn ($q) => $q->has('vehicles')->orHas('activeVehicleUsages.vehicle_item'));
+        } elseif ($assignment === 'without') {
+            $query->doesntHave('vehicles')->doesntHave('activeVehicleUsages.vehicle_item');
+        }
+
+        return $query;
+    }
+
     public function activeVehicleUsages()
     {
         return $this->hasMany(VehicleUsage::class, 'driver_id', 'id')

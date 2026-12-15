@@ -9,6 +9,15 @@
                     {{ trans('global.edit') }} {{ trans('cruds.driver.title_singular') }}
                 </div>
                 <div class="panel-body">
+                    @if ((int) $driver->state_id !== 2)
+                        <form class="form-group" method="POST" action="{{ route('admin.drivers.deactivate', $driver) }}"
+                              onsubmit="return confirm('Desativar este motorista? O histórico será mantido. As outras alterações à ficha não serão guardadas.')">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit" class="btn btn-warning">Desativar motorista</button>
+                            <span class="help-block">Altera apenas o estado. Pode deixar os campos em falta por preencher.</span>
+                        </form>
+                    @endif
                     <form method="POST" action="{{ route("admin.drivers.update", [$driver->id]) }}"
                         enctype="multipart/form-data">
                         @method('PUT')

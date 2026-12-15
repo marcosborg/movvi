@@ -17,7 +17,7 @@
             </p>
         @endif
 
-        <form method="POST" action="{{ route('login') }}">
+        <form data-session-check method="POST" action="{{ route('login') }}">
             @csrf
 
             <div class="form-group{{ $errors->has('email') ? ' has-error' : '' }}">
@@ -64,6 +64,7 @@
 @endsection
 
 @section('scripts')
+@include('partials.formSession')
 <script>
     $(function () {
     $('input').iCheck({
