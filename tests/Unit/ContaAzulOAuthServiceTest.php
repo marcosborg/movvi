@@ -13,6 +13,7 @@ class ContaAzulOAuthServiceTest extends TestCase
 {
     public function test_authorization_and_refresh_use_the_current_oauth_endpoints(): void
     {
+        $this->travelTo(now('UTC')->setDate(2026, 12, 16)->setTime(10, 0));
         config(['cache.default' => 'array', 'conta_azul.client_id' => 'test-client']);
         $service = app(ContaAzulOAuthService::class);
         $company = new Company;
@@ -29,7 +30,7 @@ class ContaAzulOAuthServiceTest extends TestCase
             $this->fail('A blocked refresh must fail.');
         } catch (\RuntimeException $exception) {
             $this->assertSame(
-                'A Conta Azul recusou a autenticação (HTTP 403). Contacte o suporte com a hora da tentativa. Referência example-123.',
+                'Autenticação recusada (HTTP 403, API v2, renovação, HTML). 2026-12-16 10:00:00 UTC. Referência example-123.',
                 $exception->getMessage()
             );
         }
@@ -37,6 +38,19 @@ class ContaAzulOAuthServiceTest extends TestCase
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
             && $request->url() === 'https://api-v2.contaazul.com/oauth/token'
             && $request['grant_type'] === 'refresh_token');
+    }
+
+    public function test_gateway_failure_reports_reference_without_echoing_body(): void
+    {
+        Http::fake(['*' => Http::response('confidential response', 403, ['x-amz-cf-id' => 'example-123='])]);
+        try {
+            app(ContaAzulOAuthService::class)->refresh(new ContaAzulConnection(['refresh_token' => 'test']));
+            $this->fail('A blocked refresh must fail.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('CloudFront', $exception->getMessage());
+            $this->assertStringContainsString('example-123=', $exception->getMessage());
+            $this->assertStringNotContainsString('confidential', $exception->getMessage());
+        }
     }
 
     public function test_refresh_rotates_once_and_reuses_the_current_token_for_stale_requests(): void

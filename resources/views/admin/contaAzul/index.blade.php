@@ -24,11 +24,11 @@
                             </tr>
                             <tr>
                                 <th>Estado da ligacao</th>
-                                <td>{{ $status['status'] }}</td>
+                                <td>{{ $optionsError ? 'Falha ao consultar a Conta Azul' : $status['status'] }}</td>
                             </tr>
                             <tr>
                                 <th>Ligada</th>
-                                <td>{{ $status['connected'] ? 'Sim' : 'Nao' }}</td>
+                                <td>{{ $optionsError ? 'Por confirmar' : ($status['connected'] ? 'Sim' : 'Não') }}</td>
                             </tr>
                             <tr>
                                 <th>Redirect URI</th>
@@ -52,7 +52,7 @@
                             </tr>
                             <tr>
                                 <th>Ultimo erro</th>
-                                <td>{{ $status['last_error'] ?? '-' }}</td>
+                                <td>{{ $optionsError ?: ($status['last_error'] ?? '-') }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -75,7 +75,7 @@
                         @csrf
                         @if($optionsError)
                             <div class="alert alert-warning">
-                                Nao foi possivel carregar automaticamente contactos e contas financeiras: {{ $optionsError }}
+                                Não foi possível carregar as opções financeiras. Consulte o último erro acima.
                             </div>
                         @endif
                         <div class="form-group">

@@ -117,6 +117,30 @@ class ContaAzulOAuthService
         return config('conta_azul.redirect_uri') ?: route('admin.conta-azul.callback');
     }
 
+    private function forbiddenMessage(Response $response, string $grant): string
+    {
+        // Only report known response signatures. A gateway may echo confidential inputs.
+        $body = strtolower(substr($response->body(), 0, 8192));
+        $type = match (true) {
+            (bool) $response->header('cf-ray') => 'Cloudflare',
+            (bool) $response->header('x-amz-cf-id'), str_contains($body, 'cloudfront') => 'CloudFront',
+            str_contains($body, 'mod_security'), str_contains($body, 'modsecurity') => 'ModSecurity',
+            str_contains($body, 'access denied') => 'acesso recusado',
+            in_array($response->json('error'), ['access_denied', 'unauthorized_client', 'invalid_scope'], true)
+                => 'OAuth ' . $response->json('error'),
+            is_array($response->json()) => 'JSON',
+            str_contains($body, '<html') => 'HTML',
+            trim($body) === '' => 'resposta vazia',
+            default => 'texto',
+        };
+        $endpoint = config('conta_azul.token_url') === 'https://api-v2.contaazul.com/oauth/token'
+            ? 'API v2' : 'URL personalizada';
+        $step = $grant === 'refresh_token' ? 'renovação' : 'autorização';
+
+        return "Autenticação recusada (HTTP 403, {$endpoint}, {$step}, {$type}). "
+            . now('UTC')->format('Y-m-d H:i:s') . ' UTC.';
+    }
+
     protected function tokenRequest(array $payload): Response
     {
         $response = Http::asForm()
@@ -129,14 +153,14 @@ class ContaAzulOAuthService
 
         if (! $response->successful()) {
             $message = match (true) {
-                $response->json('error_subtype') === 'invalid_client' => 'A Conta Azul rejeitou as credenciais da integração. Contacte o suporte do Movvi.',
+                in_array('invalid_client', [$response->json('error_subtype'), $response->json('error')], true) => 'A Conta Azul rejeitou as credenciais da integração. Contacte o suporte do Movvi.',
                 $response->json('error') === 'invalid_grant' && $payload['grant_type'] === 'refresh_token' => 'A ligação à Conta Azul precisa de ser autorizada novamente nas definições da empresa.',
-                $response->status() === 403 => 'A Conta Azul recusou a autenticação (HTTP 403). Contacte o suporte com a hora da tentativa.',
+                $response->status() === 403 => $this->forbiddenMessage($response, $payload['grant_type']),
                 default => 'Não foi possível autenticar na Conta Azul (HTTP ' . $response->status() . ').',
             };
 
-            $reference = $response->header('x-request-id') ?: $response->header('x-amzn-requestid') ?: $response->header('cf-ray');
-            if (is_string($reference) && preg_match('/^[a-zA-Z0-9._:-]{6,100}$/D', $reference)) {
+            $reference = $response->header('x-request-id') ?: $response->header('x-amzn-requestid') ?: $response->header('cf-ray') ?: $response->header('x-amz-cf-id');
+            if (is_string($reference) && preg_match('/^[a-zA-Z0-9._:=-]{6,120}$/D', $reference)) {
                 $message .= ' Referência ' . $reference . '.';
             }
             throw new \RuntimeException($message);
