@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 class StoreDriverRequest extends FormRequest
 {
+    use DriverContractFields;
+
     public function authorize()
     {
         return Gate::allows('driver_create');
@@ -18,6 +20,7 @@ class StoreDriverRequest extends FormRequest
     public function rules()
     {
         return [
+            ...$this->driverContractRules(),
             'code' => [
                 'string',
                 'required',

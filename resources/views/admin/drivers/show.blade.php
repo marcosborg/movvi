@@ -59,6 +59,10 @@
                                     </td>
                                 </tr>
                                 <tr>
+                                    <th>Nacionalidade</th>
+                                    <td>{{ $driver->nationality ?? '—' }}</td>
+                                </tr>
+                                <tr>
                                     <th>
                                         {{ trans('cruds.driver.fields.card') }}
                                     </th>

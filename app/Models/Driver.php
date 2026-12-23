@@ -14,7 +14,7 @@ class Driver extends Model
 
     public $table = 'drivers';
 
-    protected $hidden = ['birth_date', 'driving_license_issued_at'];
+    protected $hidden = ['nationality', 'contract_defaults', 'birth_date', 'driving_license_issued_at'];
 
     protected $dates = [
         'start_date',
@@ -25,6 +25,7 @@ class Driver extends Model
     ];
 
     protected $fillable = [
+        'nationality',
         'user_id',
         'code',
         'name',
@@ -68,6 +69,7 @@ class Driver extends Model
     ];
 
     protected $casts = [
+        'contract_defaults' => 'array',
         'half_tolls' => 'boolean',
         'pays_fuel' => 'boolean',
         'receipt_vat_rate' => 'decimal:2',

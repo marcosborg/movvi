@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 class UpdateDriverRequest extends FormRequest
 {
+    use DriverContractFields;
+
     public function authorize()
     {
         return Gate::allows('driver_edit');
@@ -35,6 +37,7 @@ class UpdateDriverRequest extends FormRequest
         }
 
         return [
+            ...$this->driverContractRules(),
             'code' => [
                 'string',
                 'required',

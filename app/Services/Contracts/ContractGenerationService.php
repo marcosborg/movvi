@@ -134,7 +134,7 @@ class ContractGenerationService
         $vehicle = $this->activeVehicle($driver);
         $values = $this->renderer->values($driver, $contract, $vehicle);
 
-        return [
+        $defaults = [
             'weekly_cedencia' => $values['driver.weekly_cedencia'] === 'Não indicado'
                 ? null
                 : str_replace(['.', ',', ' €'], ['', '.', ''], $values['driver.weekly_cedencia']),
@@ -151,6 +151,17 @@ class ContractGenerationService
                 'residence_permit_expires_at' => $this->editableDate($values['documents.residence_permit_expires_at']),
             ],
         ];
+
+        $saved = $driver->contract_defaults ?? [];
+        if (filled($saved['weekly_cedencia'] ?? null) || filled($saved['commission_percent'] ?? null)) {
+            // A single agreed term must not silently add the other from the fleet.
+            $defaults['weekly_cedencia'] = $saved['weekly_cedencia'] ?? null;
+            $defaults['commission_percent'] = $saved['commission_percent'] ?? null;
+        }
+        $defaults['identification_type'] = $saved['identification_type'] ?? null;
+        $defaults['vehicle_year'] = $saved['vehicle_year'] ?? $defaults['vehicle_year'];
+
+        return $defaults;
     }
 
     private function editableDate($value): ?string

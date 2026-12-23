@@ -53,6 +53,11 @@
                             @endif
                             <span class="help-block">{{ trans('cruds.driver.fields.name_helper') }}</span>
                         </div>
+                        <div class="form-group">
+                            <label for="nationality">Nacionalidade</label>
+                            <input class="form-control" type="text" maxlength="100" name="nationality" id="nationality" value="{{ old('nationality', $driver->nationality ?? '') }}">
+                            @error('nationality')<span class="help-block" role="alert">{{ $message }}</span>@enderror
+                        </div>
                         <div class="form-group {{ $errors->has('card') ? 'has-error' : '' }}">
                             <label for="card_id">{{ trans('cruds.driver.fields.card') }}</label>
                             <select class="form-control select2" name="card_id" id="card_id">
@@ -402,10 +407,14 @@
                             @endif
                             <span class="help-block">{{ trans('cruds.driver.fields.pays_fuel_helper') }}</span>
                         </div>
+                        @include('admin.drivers.partials.contract')
                         <div class="form-group">
                             <button class="btn btn-danger" type="submit">
                                 {{ trans('global.save') }}
                             </button>
+                            @can('admin_contract_create')
+                                <button class="btn btn-primary" type="submit" name="generate_contract" value="1">Guardar e gerar contrato</button>
+                            @endcan
                         </div>
                     </form>
                 </div>

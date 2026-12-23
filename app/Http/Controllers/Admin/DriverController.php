@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Contracts\ContractGenerationService;
+use Illuminate\Foundation\Http\FormRequest;
 use App\Http\Controllers\Traits\CsvImportTrait;
 use App\Http\Requests\MassDestroyDriverRequest;
 use App\Http\Requests\StoreDriverRequest;
@@ -213,14 +215,7 @@ class DriverController extends Controller
 
     public function store(StoreDriverRequest $request)
     {
-        DB::transaction(function () use ($request) {
-            $data = $this->withUserEmailFallback($request->all());
-            $driver = Driver::create($data);
-            $driver->cards()->sync($request->input('cards', []));
-            $this->saveDocumentExpiries($driver, $request);
-        });
-
-        return redirect()->route('admin.drivers.index');
+        return $this->saveDriver($request, new Driver());
     }
 
     public function edit(Driver $driver)
@@ -268,20 +263,55 @@ class DriverController extends Controller
 
     public function update(UpdateDriverRequest $request, Driver $driver)
     {
-        DB::transaction(function () use ($request, $driver) {
-            $driver->update($this->withUserEmailFallback($request->all()));
+        return $this->saveDriver($request, $driver);
+    }
+
+    private function saveDriver(FormRequest $request, Driver $driver)
+    {
+        $generate = $request->boolean('generate_contract');
+        if ($generate || $request->has('contract_defaults')) {
+            Gate::authorize('admin_contract_create');
+        }
+
+        $contract = DB::transaction(function () use ($request, $driver, $generate) {
+            $driver->fill($this->withUserEmailFallback($request->all()));
+            if ($request->has('contract_defaults')) {
+                $driver->contract_defaults = $request->validated('contract_defaults');
+            }
+            $driver->save();
             $driver->cards()->sync($request->input('cards', []));
             $this->saveDocumentExpiries($driver, $request);
+
+            if ($generate) {
+                $service = app(ContractGenerationService::class);
+                $defaults = $service->formDefaults($driver);
+                if (blank($defaults['identification_type'])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'contract_defaults.identification_type' => 'Selecione o tipo de documento para gerar o contrato.',
+                    ]);
+                }
+                $contract = $service->generate($driver, null, $defaults);
+                if ($request->filled('signed_at')) {
+                    $contract->update(['signed_at' => $request->validated('signed_at')]);
+                }
+
+                return $contract;
+            }
         });
 
-        return redirect()->route('admin.drivers.index');
+        return $contract
+            ? redirect()->route('admin.admin-contracts.show', $contract)
+            : redirect()->route('admin.drivers.index');
     }
 
     private function saveDocumentExpiries(Driver $driver, Request $request): void
     {
         $document = $driver->driverDocuments()->latest('id')->first();
         ($document ?: new Document(['driver_id' => $driver->id]))
-            ->fill($request->safe()->only(['citizen_card_expires_at', 'driving_license_expires_at']))
+            ->fill($request->safe()->only([
+                'citizen_card_expires_at', 'driving_license_expires_at',
+                'tvde_driver_certificate_expires_at', 'passport_expires_at', 'residence_permit_expires_at',
+            ]))
             ->save();
     }
 

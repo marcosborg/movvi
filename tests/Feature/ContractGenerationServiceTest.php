@@ -372,4 +372,103 @@ class ContractGenerationServiceTest extends TestCase
         $this->assertStringContainsString('<th>Ano</th><td>2024</td>', $contract->rendered_content);
         $this->assertStringNotContainsString('Passaporte (quando aplicável)', $contract->rendered_content);
     }
+
+    private function registrationData(): array
+    {
+        (require database_path('migrations/2026_12_23_090000_add_contract_defaults_to_drivers.php'))->up();
+        Schema::table('drivers', function (Blueprint $table) {
+            foreach (['code', 'contract_vat_id', 'state_id', 'start_date', 'birth_date', 'driving_license_issued_at', 'pays_fuel'] as $field) {
+                $table->string($field)->nullable();
+            }
+        });
+        Schema::create('card_driver', function (Blueprint $table) {
+            $table->integer('driver_id');
+            $table->integer('card_id');
+        });
+        $company = Company::create(['name' => 'Empresa', 'tvde_license' => 'TVDE123']);
+        return [
+            'name' => 'Teste', 'company_id' => $company->id, 'email' => 'teste@example.test',
+            'code' => '1', 'contract_vat_id' => 1, 'state_id' => 1, 'pays_fuel' => 1,
+            'phone' => '910000000', 'start_date' => '2026-01-01', 'driver_vat' => '123456789',
+            'birth_date' => '1985-01-01', 'citizen_card' => '123', 'driver_license' => 'A123',
+            'driving_license_issued_at' => '2010-02-01', 'driving_license_expires_at' => '2030-01-01',
+            'citizen_card_expires_at' => '2031-02-01', 'tvde_driver_certificate_expires_at' => '2032-03-01',
+            'tvde_certificate_number' => 'TVDE123', 'address' => 'Rua', 'zip' => '4000-000', 'city' => 'Porto',
+            'nationality' => 'Portuguesa', 'license_plate' => 'AA-22-AA',
+            'contract_defaults' => ['weekly_cedencia' => '210.50', 'vehicle_year' => 2024, 'identification_type' => 'BI'],
+        ];
+    }
+
+    private function register(array $data, bool $allowed = true)
+    {
+        \Gate::define('admin_contract_create', fn (?\App\Models\User $user) => $allowed);
+        $request = \App\Http\Requests\StoreDriverRequest::create('/', 'POST', $data);
+        $validator = validator($data, $request->rules());
+        $validator->validate();
+        $request->setValidator($validator);
+
+        return app(\App\Http\Controllers\Admin\DriverController::class)->store($request);
+    }
+
+    public function test_registration_can_generate_a_printable_contract_or_only_save_defaults(): void
+    {
+        $data = $this->registrationData();
+        $this->register($data);
+        $driver = Driver::firstOrFail();
+        $this->assertSame('Portuguesa', $driver->nationality);
+        $this->assertArrayNotHasKey('contract_defaults', $driver->toArray());
+        $this->assertSame('210.50', app(ContractGenerationService::class)->formDefaults($driver)['weekly_cedencia']);
+        $this->assertDatabaseCount('admin_contracts', 0);
+        $response = $this->register(['generate_contract' => 1, 'code' => '2', 'signed_at' => '2026-01-02'] + $data);
+        $contract = \App\Models\AdminContract::firstOrFail();
+        $this->assertSame(route('admin.admin-contracts.show', $contract), $response->getTargetUrl());
+        $this->assertSame('210,50 €', $contract->data_snapshot['driver.weekly_cedencia']);
+        $this->assertSame('2032-03-01', $contract->data_snapshot['documents.tvde_certificate_expires_at']);
+        $this->assertSame('BI', $contract->data_snapshot['driver.identification_type']);
+        $this->assertSame(2024, (int) $contract->data_snapshot['vehicle.year']);
+        $this->assertSame('2026-01-02', $contract->signed_at);
+    }
+
+    public function test_edit_keeps_archived_contract_and_updates_next_defaults(): void
+    {
+        $data = $this->registrationData();
+        $this->register(['generate_contract' => 1] + $data);
+        $driver = Driver::firstOrFail();
+        $data['nationality'] = 'Brasileira';
+        $data['contract_defaults']['weekly_cedencia'] = '185';
+        $data['tvde_driver_certificate_expires_at'] = '2035-02-01';
+        $request = \App\Http\Requests\UpdateDriverRequest::create('/', 'PUT', $data);
+        $validator = validator($data, $request->rules());
+        $validator->validate();
+        $request->setValidator($validator);
+        app(\App\Http\Controllers\Admin\DriverController::class)->update($request, $driver);
+        $defaults = app(ContractGenerationService::class)->formDefaults($driver->refresh());
+        $this->assertSame('Brasileira', $driver->nationality);
+        $this->assertSame('185', $defaults['weekly_cedencia']);
+        $this->assertSame('2035-02-01', $defaults['document_expiries']['tvde_driver_certificate_expires_at']);
+        $this->assertDatabaseCount('admin_contracts', 1);
+        $this->assertSame('210,50 €', \App\Models\AdminContract::firstOrFail()->data_snapshot['driver.weekly_cedencia']);
+    }
+
+    public function test_incomplete_registration_rolls_back_driver_and_documents(): void
+    {
+        $data = $this->registrationData();
+        unset($data['tvde_driver_certificate_expires_at']);
+        try {
+            $this->register(['generate_contract' => 1] + $data);
+            $this->fail('Missing expiry accepted');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('contract_data', $exception->errors());
+        }
+        foreach (['drivers', 'documents', 'admin_contracts'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_driver_registration_cannot_bypass_contract_permissions(): void
+    {
+        $data = $this->registrationData();
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $this->register(['generate_contract' => 1] + $data, false);
+    }
 }
