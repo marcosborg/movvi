@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Services\ContaAzul\ContaAzulClient;
 use App\Services\ContaAzul\ContaAzulOAuthService;
+use App\Services\ContaAzul\ContaAzulForbiddenException;
 use Illuminate\Http\Request;
 
 class ContaAzulConnectionController extends Controller
@@ -26,6 +27,7 @@ class ContaAzulConnectionController extends Controller
         $accountOptions = [];
         $categoryOptions = [];
         $optionsError = null;
+        $supportDiagnostics = [];
 
         if ($company->conta_azul_connection?->access_token) {
             try {
@@ -82,6 +84,9 @@ class ContaAzulConnectionController extends Controller
                     ->all();
             } catch (\Throwable $exception) {
                 $optionsError = $exception->getMessage();
+                if ($exception instanceof ContaAzulForbiddenException) {
+                    $supportDiagnostics = $exception->diagnostics();
+                }
             }
         }
 
@@ -94,6 +99,7 @@ class ContaAzulConnectionController extends Controller
             'accountOptions' => $accountOptions,
             'categoryOptions' => $categoryOptions,
             'optionsError' => $optionsError,
+            'supportDiagnostics' => $supportDiagnostics,
         ]);
     }
 

@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\Company;
 use App\Models\ContaAzulConnection;
+use App\Services\ContaAzul\ContaAzulForbiddenException;
 use App\Services\ContaAzul\ContaAzulOAuthService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -50,6 +51,23 @@ class ContaAzulOAuthServiceTest extends TestCase
             $this->assertStringContainsString('CloudFront', $exception->getMessage());
             $this->assertStringContainsString('example-123=', $exception->getMessage());
             $this->assertStringNotContainsString('confidential', $exception->getMessage());
+        }
+    }
+
+    public function test_html_diagnostics_are_separate_from_the_error_and_never_include_raw_html(): void
+    {
+        Http::fakeSequence()
+            ->push('<html>Reference ID: <b>Ab12-3456</b><br>Client IP: 8.8.8.8<p>private-value</p></html>', 403)
+            ->push('<html>Reference ID: private-value<br>Client IP: 10.1.1.2</html>', 403);
+        foreach ([['Reference ID' => 'Ab12-3456', 'Client IP indicado pela resposta' => '8.8.8.8'], []] as $expected) {
+            try {
+                app(ContaAzulOAuthService::class)->refresh(new ContaAzulConnection(['refresh_token' => 'private-value']));
+                $this->fail('A blocked refresh must fail.');
+            } catch (ContaAzulForbiddenException $e) {
+                $this->assertSame($expected, $e->diagnostics());
+                $this->assertStringNotContainsString('private-value', $e->getMessage());
+                $this->assertStringNotContainsString('8.8.8.8', $e->getMessage());
+            }
         }
     }
 

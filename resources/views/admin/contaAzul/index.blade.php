@@ -73,6 +73,14 @@
                     <h4>Configuracao para receitas por matricula</h4>
                     <form action="{{ route('admin.conta-azul.receivable-settings', $company) }}" method="POST" style="max-width: 760px;">
                         @csrf
+                        @if(!empty($supportDiagnostics))
+                            <details class="mb-3">
+                                <summary>Diagnóstico do erro 403 para o suporte da Conta Azul</summary>
+                                @foreach($supportDiagnostics as $label => $value)
+                                    <div>{{ $label }} — <code>{{ $value }}</code></div>
+                                @endforeach
+                            </details>
+                        @endif
                         @if($optionsError)
                             <div class="alert alert-warning">
                                 Não foi possível carregar as opções financeiras. Consulte o último erro acima.

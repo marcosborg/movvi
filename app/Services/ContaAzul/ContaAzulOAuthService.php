@@ -163,6 +163,9 @@ class ContaAzulOAuthService
             if (is_string($reference) && preg_match('/^[a-zA-Z0-9._:=-]{6,120}$/D', $reference)) {
                 $message .= ' Referência ' . $reference . '.';
             }
+            if ($response->status() === 403) {
+                throw new ContaAzulForbiddenException($message, $response);
+            }
             throw new \RuntimeException($message);
         }
 
