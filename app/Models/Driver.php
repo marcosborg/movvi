@@ -65,7 +65,6 @@ class Driver extends Model
         'company_id',
         'created_at',
         'updated_at',
-        'deleted_at',
     ];
 
     protected $casts = [
@@ -74,6 +73,36 @@ class Driver extends Model
         'pays_fuel' => 'boolean',
         'receipt_vat_rate' => 'decimal:2',
     ];
+
+    public function newEloquentBuilder($query)
+    {
+        return new DriverBuilder($query);
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (Driver $driver) {
+            DriverStatusAudit::record($driver, 'delete_blocked');
+
+            return false;
+        });
+        static::restoring(function (Driver $driver) {
+            $driver->state_id = 2;
+        });
+        static::updated(function (Driver $driver) {
+            $before = (int) $driver->getRawOriginal('state_id');
+            $after = (int) $driver->state_id;
+            if ($driver->wasChanged('deleted_at') && ! $driver->trashed()) {
+                DriverStatusAudit::record($driver, 'restored');
+            } elseif ($driver->wasChanged('state_id') && $before !== $after) {
+                DriverStatusAudit::record($driver, match ($after) {
+                    2 => 'deactivated',
+                    1 => 'reactivated',
+                    default => 'state_changed',
+                });
+            }
+        });
+    }
 
     public function scopeMatchingIdentity($query, string $keyword)
     {

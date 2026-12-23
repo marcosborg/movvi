@@ -39,6 +39,13 @@
                             </select>
                         </div>
                     </div>
+                    @can('driver_edit')
+                        <p>Para manter o histórico, abra <strong>Editar</strong> e escolha <strong>Desativar motorista</strong>.
+                            @if(auth()->user()->is_admin)
+                                <a class="btn btn-default btn-sm" href="{{ route('admin.drivers.archived') }}">Recuperar fichas eliminadas</a>
+                            @endif
+                        </p>
+                    @endcan
                     <p class="text-muted">Também pode pesquisar por NIF, carta de condução, certificado TVDE ou data de nascimento (DD/MM/AAAA).</p>
                     <table class=" table table-bordered table-striped table-hover ajaxTable datatable datatable-Driver">
                         <thead>
@@ -108,36 +115,6 @@
   let excelButton = dtButtons.find(button => button.extend === 'excel');
   excelButton.exportOptions.columns = (index, _data, header) =>
     !header.classList.contains('driver-list-internal') && table.column(index).visible();
-@can('driver_delete')
-  let deleteButtonTrans = '{{ trans('global.datatables.delete') }}';
-  let deleteButton = {
-    text: deleteButtonTrans,
-    url: "{{ route('admin.drivers.massDestroy') }}",
-    className: 'btn-danger',
-    action: function (e, dt, node, config) {
-      var ids = $.map(dt.rows({ selected: true }).data(), function (entry) {
-          return entry.id
-      });
-
-      if (ids.length === 0) {
-        alert('{{ trans('global.datatables.zero_selected') }}')
-
-        return
-      }
-
-      if (confirm('{{ trans('global.areYouSure') }}')) {
-        $.ajax({
-          headers: {'x-csrf-token': _token},
-          method: 'POST',
-          url: config.url,
-          data: { ids: ids, _method: 'DELETE' }})
-          .done(function () { location.reload() })
-      }
-    }
-  }
-  dtButtons.push(deleteButton)
-@endcan
-
   let dtOverrideGlobals = {
     buttons: dtButtons,
     processing: true,

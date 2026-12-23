@@ -14,6 +14,7 @@ use App\Models\Company;
 use App\Models\ContractType;
 use App\Models\ContractVat;
 use App\Models\Driver;
+use App\Models\DriverStatusAudit;
 use App\Models\Document;
 use App\Models\Electric;
 use App\Models\Local;
@@ -52,7 +53,7 @@ class DriverController extends Controller
             $table->editColumn('actions', function ($row) {
                 $viewGate      = 'driver_show';
                 $editGate      = 'driver_edit';
-                $deleteGate    = 'driver_delete';
+                $deleteGate    = null;
                 $crudRoutePart = 'drivers';
 
                 return view('partials.datatablesActions', compact(
@@ -247,16 +248,12 @@ class DriverController extends Controller
     public function deactivate(Request $request, Driver $driver)
     {
         abort_unless(Gate::allows('driver_edit'), 403);
-        $user = $request->user();
-        $companyId = (int) $request->session()->get('company_id');
-        if (!$user->is_admin && $user->company) {
-            abort_if($companyId && $companyId !== (int) $user->company->id, 403);
-            $companyId = (int) $user->company->id;
-        }
-        abort_unless($companyId ? $companyId === (int) $driver->company_id : $user->is_admin, 403);
-
-        $driver->state_id = 2;
-        $driver->save();
+        DB::transaction(function () use ($driver) {
+            $locked = Driver::lockForUpdate()->findOrFail($driver->id);
+            $this->checkCompany($locked);
+            $locked->state_id = 2;
+            $locked->saveOrFail();
+        });
 
         return redirect()->route('admin.drivers.index')->with('message', 'Motorista desativado.');
     }
@@ -274,6 +271,13 @@ class DriverController extends Controller
         }
 
         $contract = DB::transaction(function () use ($request, $driver, $generate) {
+            if ($driver->exists) {
+                $driver = Driver::lockForUpdate()->findOrFail($driver->id);
+                $this->checkCompany($driver);
+                if ($request->has('company_id') && (int) $request->company_id !== (int) $driver->company_id) {
+                    abort_unless(auth()->user()->is_admin && ! session('company_id'), 403);
+                }
+            }
             $driver->fill($this->withUserEmailFallback($request->all()));
             if ($request->has('contract_defaults')) {
                 $driver->contract_defaults = $request->validated('contract_defaults');
@@ -322,27 +326,79 @@ class DriverController extends Controller
         $driver->load('user', 'card', 'electric', 'tool_card', 'local', 'contract_vat', 'state', 'company', 'driverDocuments', 'driverReceipts', 'adminContracts');
         $document = $driver->driverDocuments->sortByDesc('id')->first();
 
-        return view('admin.drivers.show', compact('driver', 'document'));
+        $history = null;
+        if (Gate::allows('driver_edit')) {
+            $this->checkCompany($driver);
+            $history = DriverStatusAudit::where('driver_id', $driver->id)
+                ->where('company_id', $driver->company_id)->latest('id')->paginate(20);
+        }
+
+        return view('admin.drivers.show', compact('driver', 'document', 'history'));
+    }
+
+    private function checkCompany(Driver $driver): void
+    {
+        $user = auth()->user();
+        $companyId = (int) session('company_id');
+        if (! $user->is_admin && $user->company) {
+            abort_if($companyId && $companyId !== (int) $user->company->id, 403);
+            $companyId = (int) $user->company->id;
+        }
+        abort_unless($companyId ? $companyId === (int) $driver->company_id : $user->is_admin, 403);
     }
 
     public function destroy(Driver $driver)
     {
-        abort_if(Gate::denies('driver_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
-
-        $driver->delete();
-
-        return back();
+        Gate::authorize('driver_access');
+        $this->checkCompany($driver);
+        DriverStatusAudit::record($driver, 'delete_blocked');
+        abort(403, 'A eliminação de fichas está bloqueada. Use Desativar motorista.');
     }
 
     public function massDestroy(MassDestroyDriverRequest $request)
     {
-        $drivers = Driver::find(request('ids'));
-
+        $drivers = Driver::whereKey($request->validated('ids'))->get();
         foreach ($drivers as $driver) {
-            $driver->delete();
+            $this->checkCompany($driver);
+            DriverStatusAudit::record($driver, 'delete_blocked');
         }
+        abort(403, 'A eliminação de fichas está bloqueada.');
+    }
 
-        return response(null, Response::HTTP_NO_CONTENT);
+    public function archived()
+    {
+        abort_unless(auth()->user()->is_admin && Gate::allows('driver_edit'), 403);
+        $drivers = Driver::onlyTrashed()->with('company')
+            ->when(session('company_id'), fn ($query, $id) => $query->where('company_id', $id))
+            ->latest('deleted_at')->paginate(30);
+
+        return view('admin.drivers.archived', compact('drivers'));
+    }
+
+    public function restore(int $id)
+    {
+        abort_unless(auth()->user()->is_admin && Gate::allows('driver_edit'), 403);
+        DB::transaction(function () use ($id) {
+            $driver = Driver::onlyTrashed()->lockForUpdate()->findOrFail($id);
+            $this->checkCompany($driver);
+            $duplicates = Driver::where('company_id', $driver->company_id)
+                ->where(function ($query) use ($driver) {
+                    $query->whereRaw('1 = 0');
+                    foreach (['user_id', 'driver_vat', 'uber_uuid', 'bolt_individual_id'] as $field) {
+                        if (filled($driver->$field) && $driver->$field != '0') {
+                            $query->orWhere($field, $driver->$field);
+                        }
+                    }
+                });
+            if ($duplicates->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'driver' => 'Já existe uma ficha com o mesmo utilizador, NIF ou identificador de plataforma. Confirme os dados antes de recuperar.',
+                ]);
+            }
+            abort_unless($driver->restore(), 409);
+        });
+
+        return redirect()->route('admin.drivers.index')->with('message', 'Ficha recuperada como inativa.');
     }
 
     private function withUserEmailFallback(array $data): array

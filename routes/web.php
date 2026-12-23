@@ -255,6 +255,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'mi
     Route::post('drivers/parse-csv-import', 'DriverController@parseCsvImport')->name('drivers.parseCsvImport');
     Route::post('drivers/process-csv-import', 'DriverController@processCsvImport')->name('drivers.processCsvImport');
     Route::patch('drivers/{driver}/deactivate', 'DriverController@deactivate')->name('drivers.deactivate');
+    Route::get('drivers/archived', 'DriverController@archived')->name('drivers.archived');
+    Route::patch('drivers/{id}/restore', 'DriverController@restore')->whereNumber('id')->name('drivers.restore');
     Route::resource('drivers', 'DriverController');
 
     // Card

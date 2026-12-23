@@ -434,6 +434,10 @@ class ContractGenerationServiceTest extends TestCase
         $data = $this->registrationData();
         $this->register(['generate_contract' => 1] + $data);
         $driver = Driver::firstOrFail();
+        $user = new class extends \App\Models\User {
+            public function getIsAdminAttribute() { return true; }
+        };
+        $this->actingAs($user->forceFill(['id' => 1]));
         $data['nationality'] = 'Brasileira';
         $data['contract_defaults']['weekly_cedencia'] = '185';
         $data['tvde_driver_certificate_expires_at'] = '2035-02-01';

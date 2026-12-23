@@ -24,6 +24,26 @@
                                 <a class="btn btn-info" href="{{ route('admin.admin-contracts.show', $driver->adminContracts->sortByDesc('id')->first()) }}" target="_blank">Último contrato</a>
                             @endif
                         </div>
+                        @if($history)
+                            <details class="form-group">
+                                <summary style="cursor:pointer"><strong>Histórico de estado ({{ $history->total() }})</strong></summary>
+                                <table class="table table-striped">
+                                    <thead><tr><th>Data e hora</th><th>Utilizador</th><th>Ação</th></tr></thead>
+                                    <tbody>
+                                    @forelse($history as $event)
+                                        <tr>
+                                            <td>{{ $event->created_at->format('d/m/Y H:i:s') }}</td>
+                                            <td>{{ $event->actor_name ?? 'Sistema' }} @if($event->user_id) (#{{ $event->user_id }}) @endif</td>
+                                            <td>{{ \App\Models\DriverStatusAudit::LABELS[$event->action] ?? $event->action }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="3">Sem alterações registadas desde a ativação do histórico.</td></tr>
+                                    @endforelse
+                                    </tbody>
+                                </table>
+                                {{ $history->links() }}
+                            </details>
+                        @endif
                         <table class="table table-bordered table-striped">
                             <tbody>
                                 <tr>
