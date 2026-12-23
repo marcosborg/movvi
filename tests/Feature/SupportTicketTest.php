@@ -9,6 +9,7 @@ use App\Models\SupportTicket;
 use App\Models\SupportTicketAttachment;
 use App\Models\User;
 use App\Notifications\SupportTicketReplied;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -18,7 +19,7 @@ class SupportTicketTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_authorized_user_can_open_attachment_with_accented_filename_inline(): void
+    private function attachmentFixture(): array
     {
         Storage::fake('local');
         $user = User::create(['name' => 'Ticket Admin', 'email' => uniqid().'@example.test', 'password' => 'secret', 'verified' => 1, 'verification_token' => 'test']);
@@ -45,8 +46,14 @@ class SupportTicketTest extends TestCase
             'size' => 8,
         ]);
 
+        return [$user, $attachment];
+    }
+
+    public function test_authorized_user_can_open_attachment_with_accented_filename_inline(): void
+    {
+        [$user, $attachment] = $this->attachmentFixture();
+        Http::fake();
         $response = $this->actingAs($user)
-            ->withServerVariables(['HTTP_HOST' => 'movvi.test'])
             ->get(route('admin.support-tickets.attachment', $attachment, false));
 
         $response->assertOk()
@@ -54,6 +61,37 @@ class SupportTicketTest extends TestCase
             ->assertHeader('x-content-type-options', 'nosniff');
         $this->assertStringContainsString('inline;', $response->headers->get('content-disposition'));
         $this->assertStringContainsString("filename*=utf-8''Captura%20de%20ecr%C3%A3.png", $response->headers->get('content-disposition'));
+        Http::assertNothingSent();
+    }
+
+    public function test_local_pdf_with_percent_and_accents_does_not_use_remote_reader(): void
+    {
+        [$user, $attachment] = $this->attachmentFixture();
+        Http::fake();
+        $attachment->update(['mime_type' => 'application/pdf', 'original_name' => 'Revisão 100%.pdf',
+            'path' => 'support-tickets/'.$attachment->message->support_ticket_id.'/report.pdf']);
+        Storage::disk('local')->put($attachment->path, '%PDF-test');
+        $url = 'http://localhost'.route('admin.support-tickets.attachment', $attachment, false);
+        $response = $this->actingAs($user)->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('Revis%C3%A3o%20100%25.pdf', $response->headers->get('content-disposition'));
+        Storage::disk('local')->delete($attachment->path);
+        $this->get($url)->assertNotFound();
+        Http::assertNothingSent();
+    }
+
+    public function test_only_authorized_local_requests_can_fetch_missing_images(): void
+    {
+        [$user, $attachment] = $this->attachmentFixture();
+        $other = User::create(['name' => 'Other', 'email' => uniqid().'@example.test', 'password' => 'secret', 'verified' => 1, 'verification_token' => 'test']);
+        config(['support.production_image_key' => str_repeat('a', 64), 'app.production_url' => 'https://movvi.com.pt']);
+        Http::fake(['movvi.com.pt/*' => Http::response('remote', 200, ['Content-Type' => 'image/png'])]);
+        $attachment->update(['path' => 'support-tickets/'.$attachment->message->support_ticket_id.'/'.\Illuminate\Support\Str::uuid().'.png']);
+        $path = route('admin.support-tickets.attachment', $attachment, false);
+        $this->actingAs($other)->get('http://localhost'.$path)->assertForbidden();
+        $this->actingAs($user)->get('https://movvi.com.pt'.$path)->assertNotFound();
+        Http::assertNothingSent();
+        $this->get('http://localhost'.$path)->assertOk()->assertContent('remote');
+        Http::assertSentCount(1);
     }
 
     public function test_customer_and_admin_can_converse_and_close_ticket(): void

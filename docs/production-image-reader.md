@@ -1,7 +1,8 @@
 # Leitura privada de imagens de produção
 
 O browser pede o anexo à rota local, que mantém a autorização do ticket.
-Apenas em pedidos GET em loopback, o servidor local consulta produção por HTTPS,
+O ficheiro privado local tem prioridade, incluindo para PDF. Só quando falta uma
+imagem e o pedido é GET em loopback, o servidor local consulta produção por HTTPS,
 com uma chave dedicada no header X-Movvi-Image-Key. Não há escrita remota nem
 cópia permanente local. Não se reutilizam cookies, chaves da aplicação ou cPanel.
 

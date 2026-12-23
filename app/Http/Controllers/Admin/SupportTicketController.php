@@ -185,20 +185,27 @@ class SupportTicketController extends Controller
     {
         $attachment->load('message.ticket');
         $this->authorizeTicket($request->user(), $attachment->message->ticket);
-        if (in_array($request->getHost(), ['localhost', '127.0.0.1', '::1', '[::1]'], true)
-            && $request->isMethod('GET')) {
+        $disk = Storage::disk('local');
+        if (! $disk->fileExists($attachment->path)) {
+            abort_unless(
+                $request->isMethod('GET')
+                && in_array($request->getHost(), ['localhost', '127.0.0.1', '::1', '[::1]'], true)
+                && in_array($attachment->mime_type, ['image/jpeg', 'image/png', 'image/webp'], true),
+                404
+            );
+
             return app(\App\Services\ProductionTicketImage::class)->response($attachment->path);
         }
-        abort_unless(Storage::disk('local')->exists($attachment->path), 404);
 
-        $fallbackName = Str::ascii($attachment->original_name) ?: 'anexo';
+        $name = str_replace(['/', '\\', "\r", "\n"], '_', $attachment->original_name);
+        $fallbackName = str_replace(['%', '/', '\\'], '_', Str::ascii($name)) ?: 'anexo';
         $disposition = HeaderUtils::makeDisposition(
             ResponseHeaderBag::DISPOSITION_INLINE,
-            $attachment->original_name,
+            $name,
             $fallbackName
         );
 
-        return response()->file(Storage::disk('local')->path($attachment->path), [
+        return response()->file($disk->path($attachment->path), [
             'Content-Type' => $attachment->mime_type,
             'Content-Disposition' => $disposition,
             'Cache-Control' => 'private, no-store',
