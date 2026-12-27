@@ -39,6 +39,7 @@ class CompanyReportApiController extends Controller
             })
             ->orderBy('id')
             ->paginate($filter['per_page'] ?? 50, ['id', 'driver_id', 'amount', 'start_date', 'end_date'])
+            ->appends($filter)
             ->through(fn (CarHire $hire) => [
                 'id' => $hire->id,
                 'driver_id' => $hire->driver_id,

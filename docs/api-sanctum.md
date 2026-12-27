@@ -94,7 +94,37 @@ Resposta:
 `GET /api/v1/company-reports/car-hires?per_page=100` usa o mesmo token Bearer
 de administrador dos relatórios. A resposta JSON tem `data`, com os campos
 `id`, `driver_id`, `amount`, `start_date` e `end_date` de cada cedência.
-Segue `next_page_url` com o mesmo cabeçalho de autenticação até ser `null`.
+Segue `next_page_url` até ser `null`. O endereço preserva os filtros e o tamanho
+da página. Envia os mesmos cabeçalhos em todas as páginas. Identifica o cliente
+com `User-Agent: MovviDashboard/1.0`. Em produção, o cliente Python urllib com
+a identificação genérica recebeu HTTP 406 do ModSecurity antes da autenticação.
+
+Exemplo para Python com o token já utilizado pelo dashboard:
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+def obter_cedencias(token):
+    endpoint = "https://movvi.com.pt/api/v1/company-reports/car-hires"
+    url = endpoint + "?per_page=100"
+    headers = {
+        "User-Agent": "MovviDashboard/1.0",
+        "Accept": "application/json",
+        "Authorization": "Bearer " + token,
+    }
+    registos = []
+    while url:
+        if not url.startswith(endpoint + "?"):
+            raise ValueError("Endereço de paginação inesperado")
+        with urlopen(Request(url, headers=headers), timeout=30) as resposta:
+            pagina = json.load(resposta)
+        registos.extend(pagina["data"])
+        url = pagina["next_page_url"]
+    if len(registos) != pagina["total"] or len({r["id"] for r in registos}) != len(registos):
+        raise ValueError("Sincronização incompleta ou com duplicados")
+    return registos
+```
 
 Uma conta ligada a uma empresa consulta as cedências dessa empresa. O filtro
 `driver_id` limita os resultados ao motorista indicado e `active_on=AAAA-MM-DD`

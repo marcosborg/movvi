@@ -39,11 +39,17 @@ class CarHireReportApiTest extends TestCase
         $path = '/api/v1/company-reports/car-hires';
         $this->getJson($path.'?company_id=2')->assertForbidden();
         $this->getJson($path.'?driver_id=4')->assertOk()->assertJsonCount(0, 'data');
-        $this->getJson($path.'?per_page=1')
+        $first = $this->getJson($path.'?per_page=1&driver_id=3')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.driver_id', 3)
             ->assertJsonPath('last_page', 2);
+        $this->getJson($first->json('next_page_url'))
+            ->assertOk()
+            ->assertJsonPath('per_page', 1)
+            ->assertJsonPath('data.0.id', 6)
+            ->assertJsonPath('next_page_url', null);
+        $this->assertStringContainsString('driver_id=3', $first->json('next_page_url'));
         $this->getJson($path.'?active_on=2026-12-09')
             ->assertOk()
             ->assertJsonCount(1, 'data')
