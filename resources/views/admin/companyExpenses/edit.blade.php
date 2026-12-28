@@ -12,6 +12,7 @@
                     <form method="POST" action="{{ route("admin.company-expenses.update", [$companyExpense->id]) }}" enctype="multipart/form-data">
                         @method('PUT')
                         @csrf
+                        @include('admin.expenseInvoice', ['expense' => $companyExpense ?? null, 'companyInvoice' => true])
                         <div class="form-group {{ $errors->has('name') ? 'has-error' : '' }}">
                             <label class="required" for="name">{{ trans('cruds.companyExpense.fields.name') }}</label>
                             <input class="form-control" type="text" name="name" id="name" value="{{ old('name', $companyExpense->name) }}" required>
@@ -88,6 +89,7 @@
                         <div class="row">
                             <div class="col-md-4 form-group">
                                 <label for="due_date">Data de vencimento</label>
+                                <small class="help-block">Nas despesas semanais pendentes, o responsável da empresa recebe um aviso no Movvi sete dias antes de cada vencimento, a partir desta data.</small>
                                 <input class="form-control date" type="text" name="due_date" id="due_date" value="{{ old('due_date', $companyExpense->due_date) }}">
                             </div>
                             <div class="col-md-4 form-group">

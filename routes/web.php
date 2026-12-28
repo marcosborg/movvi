@@ -475,6 +475,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'mi
     Route::delete('company-expenses/destroy', 'CompanyExpenseController@massDestroy')->name('company-expenses.massDestroy');
     Route::post('company-expenses/parse-csv-import', 'CompanyExpenseController@parseCsvImport')->name('company-expenses.parseCsvImport');
     Route::post('company-expenses/process-csv-import', 'CompanyExpenseController@processCsvImport')->name('company-expenses.processCsvImport');
+    Route::get('company-expenses/{companyExpense}/invoice', 'CompanyExpenseController@invoice')->name('company-expenses.invoice');
     Route::resource('company-expenses', 'CompanyExpenseController');
 
     // Weekly Expense Report

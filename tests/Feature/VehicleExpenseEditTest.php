@@ -26,6 +26,7 @@ class VehicleExpenseEditTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('company_id');
             $table->string('license_plate');
+            $table->string('vin')->nullable();
             $table->boolean('suspended')->nullable();
             $table->softDeletes();
         });
@@ -51,7 +52,9 @@ class VehicleExpenseEditTest extends TestCase
 
         session()->put('company_id', 20);
         Gate::before(static fn ($user, $ability) => in_array($ability, ['vehicle_expense_edit', 'vehicle_expense_create'], true) ? true : null);
-        $this->actingAs(new User());
+        $admin = \Mockery::mock(User::class)->makePartial();
+        $admin->shouldReceive('hasRole')->with('Admin')->andReturn(true);
+        $this->actingAs($admin);
         $controller = app(VehicleExpensesController::class);
 
         $this->assertSame(['', 2, 4], $controller->create()->getData()['vehicle_items']->keys()->all());

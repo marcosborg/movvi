@@ -17,6 +17,7 @@
                         </div>
                         <table class="table table-bordered table-striped">
                             <tbody>
+                                <tr><th>Chassis (VIN)</th><td>{{ $vehicleItem->vin }}</td></tr>
                                 <tr>
                                     <th>
                                         {{ trans('cruds.vehicleItem.fields.id') }}

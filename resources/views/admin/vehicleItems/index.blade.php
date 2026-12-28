@@ -81,7 +81,7 @@
                                             {{ $vehicleItem->year ?? '' }}
                                         </td>
                                         <td>
-                                            {{ $vehicleItem->license_plate ?? '' }}
+                                            {{ $vehicleItem->license_plate ?: 'VIN '.$vehicleItem->vin }}
                                         </td>
                                         <td>
                                             {{ $vehicleItem->fuel_card->code ?? '' }}

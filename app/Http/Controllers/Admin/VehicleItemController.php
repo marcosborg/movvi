@@ -51,6 +51,11 @@ class VehicleItemController extends Controller
     public function store(StoreVehicleItemRequest $request)
     {
         $data = $request->validated();
+        if (empty($data['license_plate'])) {
+            // Legacy databases require a non-null plate. Never invent a registration.
+            $data['license_plate'] = '';
+            $data['suspended'] = true;
+        }
         $fuelCardId = $data['fuel_card_id'] ?? null;
         unset($data['fuel_card_id']);
 
@@ -90,6 +95,11 @@ class VehicleItemController extends Controller
     public function update(UpdateVehicleItemRequest $request, VehicleItem $vehicleItem)
     {
         $data = $request->validated();
+        if (empty($data['license_plate'])) {
+            // Legacy databases require a non-null plate. Never invent a registration.
+            $data['license_plate'] = '';
+            $data['suspended'] = true;
+        }
         $fuelCardId = $data['fuel_card_id'] ?? null;
         unset($data['fuel_card_id']);
 

@@ -17,6 +17,7 @@
                     Central de despesas da empresa e contas a pagar
                 </div>
                 <div class="panel-body">
+                    <p><a class="btn btn-default" href="{{ route('admin.company-expenses.index', request()->boolean('missing') ? [] : ['missing'=>1]) }}">{{ request()->boolean('missing') ? 'Mostrar todas as despesas' : 'Ver despesas sem fatura anexada' }}</a></p>
                     <table class=" table table-bordered table-striped table-hover ajaxTable datatable datatable-CompanyExpense">
                         <thead>
                             <tr>
@@ -105,7 +106,7 @@
     serverSide: true,
     retrieve: true,
     aaSorting: [],
-    ajax: "{{ route('admin.company-expenses.index') }}",
+    ajax: "{{ route('admin.company-expenses.index', ['missing'=>(int)request()->boolean('missing')]) }}",
     columns: [
       { data: 'placeholder', name: 'placeholder' },
 { data: 'id', name: 'id' },

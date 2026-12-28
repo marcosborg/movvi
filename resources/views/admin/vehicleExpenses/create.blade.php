@@ -11,6 +11,7 @@
                 <div class="panel-body">
                     <form method="POST" action="{{ route("admin.vehicle-expenses.store") }}" enctype="multipart/form-data">
                         @csrf
+                        @include('admin.expenseInvoice', ['expense' => $vehicleExpense ?? null, 'companyInvoice' => false])
                         <div class="form-group {{ $errors->has('vehicle_item') ? 'has-error' : '' }}">
                             <label for="vehicle_item_id">{{ trans('cruds.vehicleExpense.fields.vehicle_item') }}</label>
                             <select class="form-control select2" name="vehicle_item_id" id="vehicle_item_id">
@@ -18,7 +19,10 @@
                                     <option value="{{ $id }}" {{ old('vehicle_item_id') == $id ? 'selected' : '' }}>{{ $entry }}</option>
                                 @endforeach
                             </select>
-                            <p class="help-block">Deixe em branco para registar uma despesa geral da frota, sem viatura específica.</p>
+                            <label><input type="checkbox" name="general_fleet" value="1" @checked(old('general_fleet', isset($vehicleExpense) && !$vehicleExpense->vehicle_item_id))> Despesa geral da frota da empresa selecionada</label>
+                            <p>Selecione uma viatura pela matrícula ou VIN. Para despesas gerais marque a opção acima e deixe a viatura em branco.</p>
+                            @error('vehicle_item_id')<p class="text-danger">{{ $message }}</p>@enderror
+                            @error('general_fleet')<p class="text-danger">{{ $message }}</p>@enderror
                             @if($errors->has('vehicle_item'))
                                 <span class="help-block" role="alert">{{ $errors->first('vehicle_item') }}</span>
                             @endif

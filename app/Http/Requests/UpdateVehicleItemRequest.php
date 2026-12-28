@@ -14,11 +14,18 @@ class UpdateVehicleItemRequest extends FormRequest
         return Gate::allows('vehicle_item_edit');
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('vin'))) {
+            $this->merge(['vin' => strtoupper(trim((string) $this->input('vin'))) ?: null]);
+        }
+    }
+
     public function rules()
     {
         return [
             'company_id' => [
-                'nullable',
+                'required_without:license_plate', 'nullable',
                 'integer',
                 'exists:companies,id',
             ],
@@ -34,10 +41,9 @@ class UpdateVehicleItemRequest extends FormRequest
                 'string',
                 'required',
             ],
-            'license_plate' => [
-                'string',
-                'required',
-            ],
+            'license_plate' => ['required_without:vin', 'nullable', 'string', 'max:32'],
+            'vin' => ['nullable', 'string', 'regex:/^[A-HJ-NPR-Z0-9]{17}$/D',
+                \Illuminate\Validation\Rule::unique('vehicle_items', 'vin')->ignore($this->route('vehicle_item') instanceof VehicleItem ? $this->route('vehicle_item') : null)],
             'documents' => [
                 'array',
             ],

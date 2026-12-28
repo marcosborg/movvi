@@ -19,19 +19,19 @@ use Yajra\DataTables\Facades\DataTables;
 
 class VehicleExpensesController extends Controller
 {
-    use MediaUploadingTrait, CsvImportTrait;
+    use MediaUploadingTrait, CsvImportTrait, \App\Http\Controllers\Traits\ScopesExpenseCompany;
 
     public function index(Request $request)
     {
         abort_if(Gate::denies('vehicle_expense_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         if ($request->ajax()) {
-            $query = VehicleExpense::with(['vehicle_item'])->select(sprintf('%s.*', (new VehicleExpense)->table));
-            $companyId = (int) session()->get('company_id', 0);
-            if ($companyId !== 0) {
-                $query->whereIn('vehicle_item_id', VehicleItem::withTrashed()
-                    ->where('company_id', $companyId)
-                    ->select('id'));
+            $query = VehicleExpense::with(['vehicle_item' => fn ($q) => $q->withTrashed(), 'media'])->select(sprintf('%s.*', (new VehicleExpense)->table));
+            if ($companyId = $this->expenseCompany()) {
+                $query->forCompany($companyId);
+            }
+            if ($request->boolean('missing')) {
+                $query->whereDoesntHave('media', fn ($q) => $q->where('collection_name', 'files'));
             }
             $table = Datatables::of($query);
 
@@ -57,7 +57,7 @@ class VehicleExpensesController extends Controller
                 return $row->id ? $row->id : '';
             });
             $table->addColumn('vehicle_item_license_plate', function ($row) {
-                return $row->vehicle_item ? $row->vehicle_item->license_plate : '';
+                return $row->vehicle_item ? ($row->vehicle_item->license_plate ?: 'VIN '.$row->vehicle_item->vin) : 'Geral da frota';
             });
 
             $table->editColumn('expense_type', function ($row) {
@@ -100,7 +100,7 @@ class VehicleExpensesController extends Controller
         abort_if(Gate::denies('vehicle_expense_create'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $vehicle_items = $this->activeVehicleItems()
-            ->pluck('license_plate', 'id')
+            ->get()->mapWithKeys(fn ($item) => [$item->id => $item->license_plate ?: 'VIN '.$item->vin])
             ->prepend(trans('global.pleaseSelect'), '');
 
         return view('admin.vehicleExpenses.create', compact('vehicle_items'));
@@ -115,7 +115,8 @@ class VehicleExpensesController extends Controller
         }
 
         if ($media = $request->input('ck-media', false)) {
-            Media::whereIn('id', $media)->update(['model_id' => $vehicleExpense->id]);
+            Media::where('model_type', VehicleExpense::class)->where('collection_name', 'ck-media')
+                ->where('model_id', 0)->whereIn('id', $media)->update(['model_id' => $vehicleExpense->id]);
         }
 
         return redirect()->route('admin.vehicle-expenses.index');
@@ -123,10 +124,11 @@ class VehicleExpensesController extends Controller
 
     public function edit(VehicleExpense $vehicleExpense)
     {
+        $this->checkExpense($vehicleExpense);
         abort_if(Gate::denies('vehicle_expense_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $vehicle_items = $this->activeVehicleItems($vehicleExpense->vehicle_item_id)
-            ->pluck('license_plate', 'id')
+            ->get()->mapWithKeys(fn ($item) => [$item->id => $item->license_plate ?: 'VIN '.$item->vin])
             ->prepend(trans('global.pleaseSelect'), '');
 
         $vehicleExpense->load('vehicle_item');
@@ -136,7 +138,13 @@ class VehicleExpensesController extends Controller
 
     public function update(UpdateVehicleExpenseRequest $request, VehicleExpense $vehicleExpense)
     {
-        $vehicleExpense->update($this->expenseData($request, $vehicleExpense->vehicle_item_id));
+        $this->checkExpense($vehicleExpense);
+        $data = $this->expenseData($request, $vehicleExpense->vehicle_item_id);
+        $before = $vehicleExpense->fleet_company_id ?: VehicleItem::withTrashed()
+            ->whereKey($vehicleExpense->vehicle_item_id)->value('company_id');
+        $after = $data['fleet_company_id'] ?: VehicleItem::whereKey($data['vehicle_item_id'])->value('company_id');
+        abort_if($before && (int) $before !== (int) $after, 409, 'Não pode transferir uma despesa entre empresas.');
+        $vehicleExpense->update($data);
 
         if (count($vehicleExpense->files) > 0) {
             foreach ($vehicleExpense->files as $media) {
@@ -157,6 +165,7 @@ class VehicleExpensesController extends Controller
 
     public function show(VehicleExpense $vehicleExpense)
     {
+        $this->checkExpense($vehicleExpense);
         abort_if(Gate::denies('vehicle_expense_show'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $vehicleExpense->load('vehicle_item');
@@ -166,6 +175,7 @@ class VehicleExpensesController extends Controller
 
     public function destroy(VehicleExpense $vehicleExpense)
     {
+        $this->checkExpense($vehicleExpense);
         abort_if(Gate::denies('vehicle_expense_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         $vehicleExpense->delete();
@@ -178,6 +188,7 @@ class VehicleExpensesController extends Controller
         $vehicleExpenses = VehicleExpense::find(request('ids'));
 
         foreach ($vehicleExpenses as $vehicleExpense) {
+            $this->checkExpense($vehicleExpense);
             $vehicleExpense->delete();
         }
 
@@ -189,11 +200,7 @@ class VehicleExpensesController extends Controller
         abort_if(Gate::denies('vehicle_expense_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
         abort_unless($media->model_type === VehicleExpense::class && (int) $media->model_id === (int) $vehicleExpense->id, Response::HTTP_NOT_FOUND);
 
-        $companyId = (int) session()->get('company_id', 0);
-        if ($companyId !== 0) {
-            $vehicleCompanyId = VehicleItem::withTrashed()->whereKey($vehicleExpense->vehicle_item_id)->value('company_id');
-            abort_unless((int) $vehicleCompanyId === $companyId, Response::HTTP_FORBIDDEN);
-        }
+        $this->checkExpense($vehicleExpense);
 
         return Storage::disk($media->disk)->download($media->getPathRelativeToRoot(), $media->file_name);
     }
@@ -210,14 +217,22 @@ class VehicleExpensesController extends Controller
         return response()->json(['id' => $media->id, 'url' => $media->getUrl()], Response::HTTP_CREATED);
     }
 
+    private function checkExpense(VehicleExpense $expense): void
+    {
+        if ($expense->exists && ($company = $this->expenseCompany())) {
+            abort_unless(VehicleExpense::forCompany($company)->whereKey($expense->id)->exists(), 403);
+        }
+    }
+
     private function activeVehicleItems(?int $includeVehicleId = null)
     {
-        $companyId = session()->get('company_id');
+        $companyId = $this->expenseCompany();
 
         return VehicleItem::query()
             ->when($companyId && (int) $companyId !== 0, fn ($query) => $query->where('company_id', (int) $companyId))
             ->where(function ($query) use ($includeVehicleId) {
-                $query->whereNull('suspended')->orWhere('suspended', false);
+                $query->whereNull('suspended')->orWhere('suspended', false)
+                    ->orWhere(fn ($v) => $v->where('license_plate', '')->whereNotNull('vin'));
                 if ($includeVehicleId) {
                     $query->orWhere('vehicle_items.id', $includeVehicleId);
                 }
@@ -227,7 +242,7 @@ class VehicleExpensesController extends Controller
 
     private function vehicleItemsWithExpenses()
     {
-        $companyId = (int) session()->get('company_id', 0);
+        $companyId = $this->expenseCompany();
 
         return VehicleItem::withTrashed()
             ->whereIn('id', VehicleExpense::query()->select('vehicle_item_id'))
@@ -237,7 +252,15 @@ class VehicleExpensesController extends Controller
 
     private function expenseData(Request $request, ?int $existingVehicleId = null): array
     {
-        $data = $request->except(['files', 'ck-media']);
+        $data = $request->only(['vehicle_item_id', 'expense_type', 'supplier', 'supplier_tax_id', 'document_number', 'date', 'description', 'value', 'vat']);
+        $data['fleet_company_id'] = null;
+        if ($request->boolean('general_fleet')) {
+            if (!$company = $this->expenseCompany()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['general_fleet'=>'Selecione a empresa no topo da página.']);
+            }
+            $data['fleet_company_id'] = $company;
+            $data['vehicle_item_id'] = null;
+        }
         $request->validate([
             'vehicle_item_id' => ['nullable', 'integer', function ($attribute, $value, $fail) use ($existingVehicleId) {
                 if (! $this->activeVehicleItems($existingVehicleId)->whereKey($value)->exists()) {

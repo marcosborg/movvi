@@ -48,6 +48,8 @@ class VehicleExpense extends Model implements HasMedia
         'vehicle_item_id',
         'expense_type',
         'supplier',
+        'supplier_tax_id',
+        'fleet_company_id',
         'document_number',
         'date',
         'description',
@@ -96,6 +98,13 @@ class VehicleExpense extends Model implements HasMedia
     public function getFilesAttribute()
     {
         return $this->getMedia('files');
+    }
+
+    public function scopeForCompany($query, int $company)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereHas('vehicle_item', fn ($v) => $v->withTrashed()->where('company_id', $company))
+            ->orWhere(fn ($general) => $general->whereNull('vehicle_item_id')->where('fleet_company_id', $company)));
     }
 
     public function vehicle_item()

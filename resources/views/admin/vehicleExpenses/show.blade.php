@@ -17,6 +17,9 @@
                         </div>
                         <table class="table table-bordered table-striped">
                             <tbody>
+                                <tr><th>Identificador</th><td>movvi:vehicle-expense:{{ $vehicleExpense->id }}</td></tr>
+                                <tr><th>NIF do fornecedor</th><td>{{ $vehicleExpense->supplier_tax_id }}</td></tr>
+                                <tr><th>N.º da fatura</th><td>{{ $vehicleExpense->document_number }}</td></tr>
                                 <tr>
                                     <th>
                                         {{ trans('cruds.vehicleExpense.fields.id') }}
@@ -30,7 +33,7 @@
                                         {{ trans('cruds.vehicleExpense.fields.vehicle_item') }}
                                     </th>
                                     <td>
-                                        {{ $vehicleExpense->vehicle_item->license_plate ?? '' }}
+                                        {{ $vehicleExpense->vehicle_item ? ($vehicleExpense->vehicle_item->license_plate ?: 'VIN '.$vehicleExpense->vehicle_item->vin) : 'Geral da frota' }}
                                     </td>
                                 </tr>
                                 <tr>

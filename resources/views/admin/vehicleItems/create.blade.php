@@ -55,9 +55,15 @@
                             @endif
                             <span class="help-block">{{ trans('cruds.vehicleItem.fields.year_helper') }}</span>
                         </div>
+                        <div class="form-group">
+                            <label for="vin">Chassis (VIN)</label>
+                            <input class="form-control" id="vin" name="vin" maxlength="17" value="{{ old('vin', $vehicleItem->vin ?? '') }}">
+                            <p class="help-block">Sem matrícula, indique a empresa e o VIN de 17 caracteres. A viatura fica suspensa. Quando receber a matrícula, edite esta ficha e retire a suspensão para a ativar.</p>
+                            @error('vin')<p class="text-danger">{{ $message }}</p>@enderror
+                        </div>
                         <div class="form-group {{ $errors->has('license_plate') ? 'has-error' : '' }}">
-                            <label class="required" for="license_plate">{{ trans('cruds.vehicleItem.fields.license_plate') }}</label>
-                            <input class="form-control" type="text" name="license_plate" id="license_plate" value="{{ old('license_plate', '') }}" required>
+                            <label for="license_plate">{{ trans('cruds.vehicleItem.fields.license_plate') }}</label>
+                            <input class="form-control" type="text" name="license_plate" id="license_plate" value="{{ old('license_plate', '') }}" maxlength="32">
                             @if($errors->has('license_plate'))
                                 <span class="help-block" role="alert">{{ $errors->first('license_plate') }}</span>
                             @endif

@@ -22,6 +22,7 @@
                     {{ trans('cruds.vehicleExpense.title_singular') }} {{ trans('global.list') }}
                 </div>
                 <div class="panel-body">
+                    <p><a class="btn btn-default" href="{{ route('admin.vehicle-expenses.index', request()->boolean('missing') ? [] : ['missing'=>1]) }}">{{ request()->boolean('missing') ? 'Mostrar todas as despesas' : 'Ver despesas sem fatura anexada' }}</a></p>
                     <table class=" table table-bordered table-striped table-hover ajaxTable datatable datatable-VehicleExpense">
                         <thead>
                             <tr>
@@ -146,7 +147,7 @@
             retrieve: true,
             stateSave: false,
             aaSorting: [],
-            ajax: "{{ route('admin.vehicle-expenses.index') }}",
+            ajax: "{{ route('admin.vehicle-expenses.index', ['missing'=>(int)request()->boolean('missing')]) }}",
             columns: [
                 { data: 'placeholder', name: 'placeholder' },
                 { data: 'id', name: 'id' },

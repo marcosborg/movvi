@@ -12,23 +12,23 @@ use App\Models\CompanyExpense;
 use Gate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 use Yajra\DataTables\Facades\DataTables;
 
 class CompanyExpenseController extends Controller
 {
-    use CsvImportTrait;
+    use CsvImportTrait, \App\Http\Controllers\Traits\ScopesExpenseCompany;
 
     public function index(Request $request)
     {
         abort_if(Gate::denies('company_expense_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         if ($request->ajax()) {
-            if (session()->has('company_id') && session()->get('company_id') !== '0') {
-                $query = CompanyExpense::where('company_id', session()->get('company_id'))->with(['company'])->select(sprintf('%s.*', (new CompanyExpense)->table));
-            } else {
-                $query = CompanyExpense::with(['company'])->select(sprintf('%s.*', (new CompanyExpense)->table));
-            }
+            $company = $this->expenseCompany();
+            $query = CompanyExpense::with('company')->select('company_expenses.*')
+                ->when($company, fn ($q) => $q->where('company_id', $company))
+                ->when($request->boolean('missing'), fn ($q) => $q->whereNull('invoice_path'));
 
             $table = Datatables::of($query);
 
@@ -91,14 +91,14 @@ class CompanyExpenseController extends Controller
     {
         abort_if(Gate::denies('company_expense_create'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
-        $companies = Company::pluck('name', 'id')->prepend(trans('global.pleaseSelect'), '');
+        $companies = Company::when($this->expenseCompany(), fn ($q, $id) => $q->whereKey($id))->pluck('name', 'id')->prepend(trans('global.pleaseSelect'), '');
 
         return view('admin.companyExpenses.create', compact('companies'));
     }
 
     public function store(StoreCompanyExpenseRequest $request)
     {
-        CompanyExpense::create($this->normalizedData($request));
+        $this->saveExpense($request, new CompanyExpense());
 
         return redirect()->route('admin.company-expenses.index')
             ->with('success', 'Despesa registada no centralizador.');
@@ -108,8 +108,9 @@ class CompanyExpenseController extends Controller
     {
         abort_if(Gate::denies('company_expense_edit'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
-        $companies = Company::pluck('name', 'id')->prepend(trans('global.pleaseSelect'), '');
+        $companies = Company::when($this->expenseCompany(), fn ($q, $id) => $q->whereKey($id))->pluck('name', 'id')->prepend(trans('global.pleaseSelect'), '');
 
+        $this->requireExpenseCompany($companyExpense->company_id);
         $companyExpense->load('company');
 
         return view('admin.companyExpenses.edit', compact('companies', 'companyExpense'));
@@ -117,7 +118,7 @@ class CompanyExpenseController extends Controller
 
     public function update(UpdateCompanyExpenseRequest $request, CompanyExpense $companyExpense)
     {
-        $companyExpense->update($this->normalizedData($request));
+        $this->saveExpense($request, $companyExpense);
 
         return redirect()->route('admin.company-expenses.index')
             ->with('success', 'Despesa atualizada.');
@@ -127,6 +128,7 @@ class CompanyExpenseController extends Controller
     {
         abort_if(Gate::denies('company_expense_show'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
+        $this->requireExpenseCompany($companyExpense->company_id);
         $companyExpense->load('company');
 
         return view('admin.companyExpenses.show', compact('companyExpense'));
@@ -136,6 +138,7 @@ class CompanyExpenseController extends Controller
     {
         abort_if(Gate::denies('company_expense_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
+        $this->requireExpenseCompany($companyExpense->company_id);
         $companyExpense->delete();
 
         return back();
@@ -146,10 +149,50 @@ class CompanyExpenseController extends Controller
         $companyExpenses = CompanyExpense::find(request('ids'));
 
         foreach ($companyExpenses as $companyExpense) {
+            $this->requireExpenseCompany($companyExpense->company_id);
             $companyExpense->delete();
         }
 
         return response(null, Response::HTTP_NO_CONTENT);
+    }
+
+    public function invoice(CompanyExpense $companyExpense)
+    {
+        Gate::authorize('company_expense_access');
+        $this->requireExpenseCompany($companyExpense->company_id);
+        abort_unless($companyExpense->invoice_path, 404);
+        return Storage::disk('local')->download($companyExpense->invoice_path, null,
+            ['Cache-Control'=>'private, no-store', 'X-Content-Type-Options'=>'nosniff']);
+    }
+
+    private function saveExpense(FormRequest $request, CompanyExpense $expense): void
+    {
+        $data = $this->normalizedData($request);
+        unset($data['invoice']);
+        $this->requireExpenseCompany((int) $data['company_id']);
+        Company::findOrFail($data['company_id']);
+        if ($expense->exists) {
+            $this->requireExpenseCompany($expense->company_id);
+            abort_if((int) $expense->company_id !== (int) $data['company_id'], 409, 'Não pode transferir uma despesa entre empresas.');
+        }
+        $old = $expense->invoice_path;
+        $path = null;
+        if ($request->hasFile('invoice')) {
+            $path = $request->file('invoice')->store('expense-invoices/'.$data['company_id'], 'local');
+            abort_unless($path, 503);
+            $expense->invoice_path = $path;
+        }
+        try {
+            $expense->fill($data)->saveOrFail();
+        } catch (\Throwable $error) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $error;
+        }
+        if ($path && $old) {
+            Storage::disk('local')->delete($old);
+        }
     }
 
     protected function normalizedData(FormRequest $request): array

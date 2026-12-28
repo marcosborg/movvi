@@ -17,6 +17,10 @@
                         </div>
                         <table class="table table-bordered table-striped">
                             <tbody>
+                                <tr><th>Identificador</th><td>movvi:company-expense:{{ $companyExpense->id }}</td></tr>
+                                <tr><th>NIF do fornecedor</th><td>{{ $companyExpense->supplier_tax_id }}</td></tr>
+                                <tr><th>N.º da fatura</th><td>{{ $companyExpense->document_number }}</td></tr>
+                                <tr><th>Fatura</th><td>@if($companyExpense->invoice_path)<a href="{{ route('admin.company-expenses.invoice', $companyExpense) }}">Descarregar fatura</a>@else Sem anexo @endif</td></tr>
                                 <tr>
                                     <th>
                                         {{ trans('cruds.companyExpense.fields.id') }}

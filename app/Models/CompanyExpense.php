@@ -14,6 +14,8 @@ class CompanyExpense extends Model
 
     public $table = 'company_expenses';
 
+    protected $hidden = ['invoice_path'];
+
     protected $dates = [
         'start_date',
         'end_date',
@@ -28,6 +30,8 @@ class CompanyExpense extends Model
         'name',
         'category',
         'supplier',
+        'supplier_tax_id',
+        'document_number',
         'reference',
         'company_id',
         'weekly_value',

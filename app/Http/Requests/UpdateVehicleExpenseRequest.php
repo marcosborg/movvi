@@ -22,6 +22,10 @@ class UpdateVehicleExpenseRequest extends FormRequest
                 'string',
                 'max:255',
             ],
+            'supplier_tax_id' => ['nullable', 'string', 'max:32', 'regex:/^[A-Za-z0-9][A-Za-z0-9 .-]*$/D'],
+            'document_number' => ['nullable', 'string', 'max:120'],
+            'general_fleet' => ['sometimes', 'boolean'],
+            'vehicle_item_id' => ['required_unless:general_fleet,1', 'prohibited_if:general_fleet,1', 'nullable', 'integer'],
             'supplier' => [
                 'nullable',
                 'string',

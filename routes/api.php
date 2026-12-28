@@ -40,6 +40,11 @@ Route::group(['prefix' => 'v1', 'as' => 'api.', 'namespace' => 'Api\V1\Admin', '
     Route::get('sales-by-week/{date}', [SalesController::class,'salesByWeek'])->name('salesByWeek');
     Route::get('vehicle-profitabilities', [VehicleProfitabilityController::class, 'index'])->name('vehicleProfitabilities');
     Route::get('vehicle-expenses', [\App\Http\Controllers\Api\V1\VehicleExpenseController::class, 'index'])->name('vehicleExpenses');
+    Route::prefix('finance/expenses/{kind}')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Api\V1\ExpenseFinanceController::class, 'index'])->name('finance.index');
+        Route::get('{id}/files/{file}', [\App\Http\Controllers\Api\V1\ExpenseFinanceController::class, 'file'])->whereNumber(['id', 'file'])->name('finance.file');
+        Route::put('{id}/link', [\App\Http\Controllers\Api\V1\ExpenseFinanceController::class, 'link'])->whereNumber('id')->name('finance.link');
+    });
     Route::get('drivers', [DriverController::class, 'index'])->name('drivers');
     Route::get('vehicle-usages', [MobileController::class, 'vehicleUsages'])->name('vehicleUsages');
     Route::get('weeks', [MobileController::class, 'weeks'])->name('weeks');
