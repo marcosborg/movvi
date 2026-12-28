@@ -45,21 +45,6 @@ class DriversPaymentsController extends Controller
     public function index(Request $request)
     {
         $company = $this->company($request);
-        // Temporary deployment check. Fixed synthetic input, no receipt or archive access.
-        if ($request->query('check') === 'synthetic-sepa') {
-            abort_unless($company, 403);
-            $xml = $this->export->xml([
-                'id' => 'TEST-NOT-FOR-PAYMENT', 'company' => 'Teste & Conferência',
-                'created' => '2000-01-01T10:00:00+00:00', 'date' => '2000-01-02',
-                'total' => 4000, 'rows' => [
-                    ['receipt'=>101, 'name'=>'Teste & A', 'iban'=>'DE89370400440532013000', 'cents'=>1001, 'week'=>'Teste'],
-                    ['receipt'=>102, 'name'=>'Teste B', 'iban'=>'FR1420041010050500013M02606', 'cents'=>2569, 'week'=>'Teste'],
-                    ['receipt'=>103, 'name'=>'Teste & A', 'iban'=>'DE89370400440532013000', 'cents'=>430, 'week'=>'Teste'],
-                ],
-            ], 'GB82WEST12345698765432');
-
-            return response('<pre>'.e($xml).'</pre>', 200, ['Cache-Control'=>'private, no-store']);
-        }
         $paid = $request->query('status') === 'paid';
         $history = $company ? $this->archive->history($company->id) : [];
         $reserved = [];
