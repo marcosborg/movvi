@@ -7,6 +7,15 @@ use PHPUnit\Framework\TestCase;
 
 class WeeklyExcessKilometerPolicyTest extends TestCase
 {
+    public function test_eduardo_only_changes_after_paid_week(): void
+    {
+        $policy = new WeeklyExcessKilometerPolicy;
+        $this->assertSame(38.2, $policy->calculate(1, '2026-12-21', 0, 2382, 'Eduardo Gomes Gomes', 329)['charge']);
+        $this->assertSame(9.1, $policy->calculate(1, '2026-12-28', 0, 2382, 'Eduardo Gomes Gomes', 329)['charge']);
+        $this->assertSame(0.0, $policy->calculate(1, '2026-12-28', 0, 2200, 'Eduardo Gomes Gomes', 329)['charge']);
+        $this->assertSame(38.2, $policy->calculate(1, '2026-12-28', 0, 2382, 'Eduardo Gomes Gomes', 330)['charge']);
+    }
+
     public function test_it_charges_only_excess_kilometers_for_cession_contracts_from_week_38(): void
     {
         $policy = new WeeklyExcessKilometerPolicy;

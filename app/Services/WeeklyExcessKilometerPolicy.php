@@ -33,11 +33,17 @@ class WeeklyExcessKilometerPolicy
         string $weekStart,
         float $companyPercent,
         float $weeklyKilometers,
-        string $driverName = ''
+        string $driverName = '',
+        ?int $driverId = null
     ): array {
         $normalizedName = $this->normalizeName($driverName);
         $limit = $this->matchesConfiguredName($normalizedName, self::LIMIT_2200_DRIVERS) ? 2200.0 : 2000.0;
         $rate = $this->matchesConfiguredName($normalizedName, self::RATE_005_DRIVERS) ? 0.05 : 0.10;
+        // TKT-111. Preserve the already paid week of 21–27 December.
+        if ($companyId === 1 && $driverId === 329 && $weekStart >= '2026-12-28') {
+            $limit = 2200.0;
+            $rate = 0.05;
+        }
         $eligible = $companyId === 1
             && $weekStart >= '2026-09-14'
             && $companyPercent <= 0.0;

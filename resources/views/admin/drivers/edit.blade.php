@@ -13,6 +13,7 @@
                         <form class="form-group" method="POST" action="{{ route('admin.drivers.deactivate', $driver) }}"
                               onsubmit="return confirm('Desativar este motorista? O histórico será mantido. As outras alterações à ficha não serão guardadas.')">
                             @csrf
+                        <p class="help-block">Datas em MM/DD/AAAA (mês/dia/ano).</p>
                             @method('PATCH')
                             <button type="submit" class="btn btn-warning">Desativar motorista</button>
                             <span class="help-block">Altera apenas o estado. Pode deixar os campos em falta por preencher.</span>
@@ -187,6 +188,7 @@
                             @endif
                             <span class="help-block">{{ trans('cruds.driver.fields.payment_vat_helper') }}</span>
                         </div>
+                        @include('admin.drivers.partials.documentType')
                         <div class="form-group {{ $errors->has('citizen_card') ? 'has-error' : '' }}">
                             <label class="required" for="citizen_card">Número do documento de identidade</label>
                             <input class="form-control" type="text" name="citizen_card" id="citizen_card"
@@ -196,11 +198,9 @@
                             @endif
                             <span class="help-block">{{ trans('cruds.driver.fields.citizen_card_helper') }}</span>
                         </div>
-                        @include('admin.documents.partials.expiryDate', [
-                            'field' => 'citizen_card_expires_at',
-                            'label' => 'Validade do Cartão de Cidadão',
-                            'document' => $document,
-                        ])
+                        @foreach(['citizen_card_expires_at'=>'Validade do CC ou BI', 'residence_permit_expires_at'=>'Validade do título de residência', 'passport_expires_at'=>'Validade do passaporte'] as $field=>$label)
+                            @include('admin.drivers.partials.expiry', ['field'=>$field, 'label'=>$label, 'identity'=>true])
+                        @endforeach
                         @include('admin.drivers.partials.identityDate', [
                             'field' => 'birth_date',
                             'label' => 'Data de nascimento',
@@ -286,7 +286,7 @@
                             'label' => 'Data de emissão da carta de condução',
                             'driver' => $driver,
                         ])
-                        @include('admin.documents.partials.expiryDate', [
+                        @include('admin.drivers.partials.expiry', [
                             'field' => 'driving_license_expires_at',
                             'label' => 'Validade da carta de condução',
                             'required' => true,
@@ -300,6 +300,7 @@
                             @endif
                             <span class="help-block">{{ trans('cruds.driver.fields.tvde_certificate_number_helper') }}</span>
                         </div>
+                        @include('admin.drivers.partials.expiry', ['field'=>'tvde_driver_certificate_expires_at', 'label'=>'Validade do certificado TVDE'])
                         <div class="form-group {{ $errors->has('driver_vat') ? 'has-error' : '' }}">
                             <label class="required" for="driver_vat">{{ trans('cruds.driver.fields.driver_vat') }}</label>
                             <input class="form-control" type="text" name="driver_vat" id="driver_vat"
@@ -345,6 +346,7 @@
                             @endif
                             <span class="help-block">{{ trans('cruds.driver.fields.license_plate_helper') }}</span>
                         </div>
+                        @include('admin.drivers.partials.vehicleTerms')
                         <div class="form-group {{ $errors->has('brand') ? 'has-error' : '' }}">
                             <label for="brand">{{ trans('cruds.driver.fields.brand') }}</label>
                             <input class="form-control" type="text" name="brand" id="brand"
@@ -408,6 +410,7 @@
                             <span class="help-block">{{ trans('cruds.driver.fields.pays_fuel_helper') }}</span>
                         </div>
                         @include('admin.drivers.partials.contract')
+                        @include('admin.drivers.partials.dateControls')
                         <div class="form-group">
                             <button class="btn btn-danger" type="submit">
                                 {{ trans('global.save') }}

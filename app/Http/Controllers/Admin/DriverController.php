@@ -240,7 +240,7 @@ class DriverController extends Controller
         $companies = Company::pluck('name', 'id')->prepend(trans('global.pleaseSelect'), '');
 
         $driver->load('user', 'card', 'electric', 'local', 'contract_vat', 'state', 'company');
-        $document = $driver->driverDocuments()->latest('id')->first();
+        $document = Document::forDriverForm($driver->id);
 
         return view('admin.drivers.edit', compact('cards', 'companies', 'contract_vats', 'document', 'driver', 'electrics', 'tool_cards', 'locals', 'states', 'users'));
     }
@@ -282,6 +282,11 @@ class DriverController extends Controller
             if ($request->has('contract_defaults')) {
                 $driver->contract_defaults = $request->validated('contract_defaults');
             }
+            if ($request->filled('identity_type')) {
+                $driver->contract_defaults = array_replace($driver->contract_defaults ?? [], [
+                    'identification_type'=>$request->validated('identity_type'),
+                ]);
+            }
             $driver->save();
             $driver->cards()->sync($request->input('cards', []));
             $this->saveDocumentExpiries($driver, $request);
@@ -311,12 +316,11 @@ class DriverController extends Controller
     private function saveDocumentExpiries(Driver $driver, Request $request): void
     {
         $document = $driver->driverDocuments()->latest('id')->first();
-        ($document ?: new Document(['driver_id' => $driver->id]))
-            ->fill($request->safe()->only([
+        $dates = $request->safe()->only([
                 'citizen_card_expires_at', 'driving_license_expires_at',
                 'tvde_driver_certificate_expires_at', 'passport_expires_at', 'residence_permit_expires_at',
-            ]))
-            ->save();
+        ]);
+        ($document ?: new Document(['driver_id'=>$driver->id]))->fill($dates)->saveOrFail();
     }
 
     public function show(Driver $driver)

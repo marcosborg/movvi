@@ -406,7 +406,7 @@
                             <th style="text-align: right; background: #eeeeee; display: none;">Bruto operadores</th>
                             <th style="text-align: right;">Líquido Uber</th>
                             <th style="text-align: right;">Líquido Bolt</th>
-                            @if($totals['net_pop'] > 0)<th>Líquido POP</th>@endif
+                            @if(($totals['net_pop'] ?? 0) > 0)<th>Líquido POP</th>@endif
                             <th style="text-align: right;">KM</th>
                             <th style="text-align: right;">KM excedidos</th>
                             <th style="text-align: right;">€/km</th>
@@ -446,7 +446,7 @@
                                     <td style="text-align: right; background: #eeeeee; display: none;">{{ number_format($driver->earnings['total_gross'] ?? 0, 2) }} <small>€</small></td>
                                     <td style="text-align: right">{{ number_format($driver->earnings['uber']['uber_net'] ?? 0, 2) }}<small> €</small></td>
                                     <td style="text-align: right">{{ number_format($driver->earnings['bolt']['bolt_net'] ?? 0, 2) }} <small>€</small></td>
-                            @if($totals['net_pop'] > 0)<td>{{ number_format($driver->earnings['pop']['pop_net'], 2) }} €</td>@endif
+                            @if(($totals['net_pop'] ?? 0) > 0)<td>{{ number_format($driver->earnings['pop']['pop_net'], 2) }} €</td>@endif
                                     <td style="text-align: right">{{ number_format($driver->weekly_km ?? 0, 1) }} <small>km</small></td>
                                     <td style="text-align: right">
                                         {{ number_format($driver->earnings['excess_km'] ?? 0, 1) }} <small>km</small>
@@ -533,7 +533,7 @@
                             <th style="text-align: right; background: #eeeeee; display: none;">{{ number_format($totals['total_operators'], 2) }} <small>&euro;</small></th>
                             <th style="text-align: right;">{{ number_format($totals['net_uber'], 2) }} <small>&euro;</small></th>
                             <th style="text-align: right;">{{ number_format($totals['net_bolt'], 2) }} <small>&euro;</small></th>
-                            @if($totals['net_pop'] > 0)<th>{{ number_format($totals['net_pop'], 2) }} €</th>@endif
+                            @if(($totals['net_pop'] ?? 0) > 0)<th>{{ number_format($totals['net_pop'], 2) }} €</th>@endif
                             <th style="text-align: right;">{{ number_format($totals['total_weekly_km'] ?? 0, 1) }} <small>km</small></th>
                             <th style="text-align: right;">{{ number_format($totals['total_excess_km'] ?? 0, 1) }} <small>km</small><br>-{{ number_format($totals['total_excess_km_charge'] ?? 0, 2) }} <small>€</small></th>
                             <th style="text-align: right;">{{ number_format($totals['total_earnings_per_km'] ?? 0, 3) }} <small>&euro;/km</small></th>

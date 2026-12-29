@@ -35,7 +35,7 @@ class ContractTemplateRenderer
             'driver.phone' => 'Telefone do motorista',
             'driver.vat' => 'NIF do motorista',
             'driver.citizen_card' => 'Documento de identificação',
-            'driver.identification_type' => 'Tipo de documento de identificação (CC ou BI)',
+            'driver.identification_type' => 'Tipo de documento de identificação',
             'driver.driver_license' => 'Carta de condução',
             'driver.tvde_certificate_number' => 'Certificado de motorista TVDE',
             'driver.address' => 'Morada do motorista',
@@ -73,7 +73,7 @@ class ContractTemplateRenderer
     {
         $company = $driver->company;
         $documents = $driver->exists && Schema::hasTable('documents')
-            ? Document::where('driver_id', $driver->id)->latest('id')->first()
+            ? Document::forDriverForm($driver->id)
             : null;
         $weeklyCedencia = array_key_exists('weekly_cedencia', $overrides)
             ? $this->nullableFloat($overrides['weekly_cedencia'])
@@ -86,7 +86,10 @@ class ContractTemplateRenderer
             : $this->nullableFloat(optional($contractVat)->percent);
         $documentOverrides = $overrides['document_expiries'] ?? [];
         $vehicleYear = $overrides['vehicle_year'] ?? optional($vehicle)->year;
-        $identificationType = strtoupper(trim((string) ($overrides['identification_type'] ?? 'CC')));
+        $identificationType = strtoupper(trim((string) ($overrides['identification_type'] ?? $driver->contract_defaults['identification_type'] ?? 'CC')));
+        $identityField = match ($identificationType) {
+            'TR'=>'residence_permit_expires_at', 'PASS'=>'passport_expires_at', default=>'citizen_card_expires_at',
+        };
         $vehicleBrand = optional(optional($vehicle)->vehicle_brand)->name ?: $driver->brand;
         $vehicleModel = optional(optional($vehicle)->vehicle_model)->name ?: $driver->model;
 
@@ -98,7 +101,7 @@ class ContractTemplateRenderer
             'driver.phone' => $driver->phone,
             'driver.vat' => $driver->driver_vat,
             'driver.citizen_card' => $driver->citizen_card,
-            'driver.identification_type' => in_array($identificationType, ['CC', 'BI'], true) ? $identificationType : 'CC',
+            'driver.identification_type' => ['BI'=>'BI', 'TR'=>'Título de residência', 'PASS'=>'Passaporte'][$identificationType] ?? 'CC',
             'driver.driver_license' => $driver->driver_license,
             'driver.tvde_certificate_number' => $driver->tvde_certificate_number,
             'driver.address' => $driver->address,
@@ -119,7 +122,7 @@ class ContractTemplateRenderer
             'financial.commission_clause' => $commissionPercent !== null && $commissionPercent > 0
                 ? 'Será deduzida uma comissão de gestão e cedência de viatura de '.number_format($commissionPercent, 2, ',', '.').' %, calculada sobre a faturação do MOTORISTA sem IVA, acrescida de IVA à taxa legal aplicável quando devido.'
                 : 'Não será deduzida uma comissão percentual adicional.',
-            'documents.citizen_card_expires_at' => $this->dateOrNotProvided($documentOverrides['citizen_card_expires_at'] ?? optional($documents)->citizen_card_expires_at),
+            'documents.citizen_card_expires_at' => $this->dateOrNotProvided($documentOverrides[$identityField] ?? optional($documents)->{$identityField}),
             'documents.tvde_certificate_expires_at' => $this->dateOrNotProvided($documentOverrides['tvde_driver_certificate_expires_at'] ?? optional($documents)->tvde_driver_certificate_expires_at),
             'documents.driving_license_expires_at' => $this->dateOrNotProvided($documentOverrides['driving_license_expires_at'] ?? optional($documents)->driving_license_expires_at),
             'documents.passport_expires_at' => $this->dateOrNotProvided($documentOverrides['passport_expires_at'] ?? optional($documents)->passport_expires_at),

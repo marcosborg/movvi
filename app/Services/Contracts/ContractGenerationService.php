@@ -79,7 +79,7 @@ class ContractGenerationService
             $previewContract = new AdminContract(['generated_at' => now()]);
             $values = $this->renderer->values($driver, $previewContract, $vehicle, $overrides);
             $missingContractData = collect([
-                'driver.identification_type' => 'tipo do documento de identificação (CC ou BI)',
+                'driver.identification_type' => 'tipo do documento de identificação',
                 'documents.citizen_card_expires_at' => 'validade do documento de identificação',
                 'documents.tvde_certificate_expires_at' => 'validade do certificado TVDE',
                 'documents.driving_license_expires_at' => 'validade da carta de condução',

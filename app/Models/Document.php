@@ -55,6 +55,21 @@ class Document extends Model implements HasMedia
         'residence_permit',
     ];
 
+    public static function forDriverForm(int $driverId): ?self
+    {
+        $records = self::where('driver_id', $driverId)->latest('id')->get();
+        $document = $records->first();
+        if ($document) {
+            foreach (['citizen_card_expires_at', 'driving_license_expires_at', 'tvde_driver_certificate_expires_at',
+                'passport_expires_at', 'residence_permit_expires_at'] as $field) {
+                if (!$document->{$field}) {
+                    $document->{$field} = $records->first(fn ($row) => filled($row->{$field}))?->{$field};
+                }
+            }
+        }
+        return $document;
+    }
+
     protected function serializeDate(DateTimeInterface $date)
     {
         return $date->format('Y-m-d H:i:s');

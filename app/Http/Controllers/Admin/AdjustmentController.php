@@ -19,7 +19,7 @@ use Yajra\DataTables\Facades\DataTables;
 
 class AdjustmentController extends Controller
 {
-    use CsvImportTrait;
+    use CsvImportTrait, \App\Http\Controllers\Traits\ScopesExpenseCompany;
 
     public function index(Request $request)
 {
@@ -145,6 +145,7 @@ class AdjustmentController extends Controller
         $payload['company_expense'] = false;
         $payload['fleet_management'] = false;
 
+        abort_if(isset(Adjustment::DRIVER_GROUPS[$adjustment->category]), 409, 'Use o formulário de despesas do motorista para estes grupos.');
         $adjustment->update($payload);
         $adjustment->drivers()->sync($request->input('drivers', []));
 
@@ -164,7 +165,7 @@ class AdjustmentController extends Controller
     {
         abort_if(Gate::denies('adjustment_delete'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
-        $adjustment->delete();
+        $this->deleteMovement($adjustment);
 
         return back();
     }
@@ -174,10 +175,24 @@ class AdjustmentController extends Controller
         $adjustments = Adjustment::find(request('ids'));
 
         foreach ($adjustments as $adjustment) {
-            $adjustment->delete();
+            $this->deleteMovement($adjustment);
         }
 
         return response(null, Response::HTTP_NO_CONTENT);
+    }
+
+    private function deleteMovement(Adjustment $adjustment): void
+    {
+        DB::transaction(function () use ($adjustment) {
+            if (isset(Adjustment::DRIVER_GROUPS[$adjustment->category])) {
+                $this->requireExpenseCompany($adjustment->company_id);
+                $week = \App\Models\TvdeWeek::where('start_date', $adjustment->getRawOriginal('start_date'))->sole();
+                foreach ($adjustment->drivers()->withTrashed()->get() as $driver) {
+                    \App\Services\PaidDriverWeek::assertOpen($driver->id, $week->id);
+                }
+            }
+            $adjustment->delete();
+        });
     }
 
     protected function storeDilutedAdjustments(array $payload, array $driverIds): void

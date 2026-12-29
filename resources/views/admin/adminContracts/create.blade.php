@@ -13,6 +13,7 @@
                     @endif
                     <form method="POST" action="{{ route("admin.admin-contracts.store") }}" enctype="multipart/form-data">
                         @csrf
+                        <p class="help-block">Datas em MM/DD/AAAA (mês/dia/ano).</p>
                         <div class="alert alert-info">Confirme os dados abaixo antes de gerar. O número será atribuído automaticamente, será usada a versão {{ $template->version }} do modelo ativo e ficará guardada uma cópia imutável.</div>
                         <input type="hidden" name="contract_template_id" value="{{ $template->id }}">
                         <div class="form-group {{ $errors->has('driver') ? 'has-error' : '' }}">
@@ -57,14 +58,17 @@
                                         <label class="required" for="identification_type">Tipo de documento de identificação</label>
                                         <select class="form-control" name="identification_type" id="identification_type" required>
                                             <option value="">Selecione</option>
-                                            <option value="CC" {{ old('identification_type', $defaults['identification_type'] ?? '') === 'CC' ? 'selected' : '' }}>Cartão de Cidadão (CC)</option>
+                                            <option value="TR" @selected(old('identification_type', $defaults['identification_type'] ?? '') === 'TR')>Título de residência</option>
+                                            <option value="PASS" @selected(old('identification_type', $defaults['identification_type'] ?? '') === 'PASS')>Passaporte</option>
+                                            <option value="CC"  {{ old('identification_type', $defaults['identification_type'] ?? '') === 'CC' ? 'selected' : '' }}>Cartão de Cidadão (CC)</option>
                                             <option value="BI" {{ old('identification_type', $defaults['identification_type'] ?? '') === 'BI' ? 'selected' : '' }}>Bilhete de Identidade (BI)</option>
                                         </select>
                                     </div>
                                 </div>
                                 @php
                                     $expiryFields = [
-                                        'citizen_card_expires_at' => ['Documento de identificação', true],
+                                        'citizen_card_expires_at' => ['CC ou BI', false],
+                                        'passport_expires_at' => ['Passaporte', false],
                                         'tvde_driver_certificate_expires_at' => ['Certificado de motorista TVDE', true],
                                         'driving_license_expires_at' => ['Carta de condução', true],
                                         'residence_permit_expires_at' => ['Autorização de residência (quando aplicável)', false],
@@ -72,7 +76,7 @@
                                 @endphp
                                 <div class="row">
                                     @foreach($expiryFields as $field => [$label, $required])
-                                        <div class="col-md-4 form-group {{ $errors->has('document_expiries.'.$field) ? 'has-error' : '' }}">
+                                        <div @if(!$required) data-identity-expiry="{{ $field }}" @endif class="col-md-4 form-group {{ $errors->has('document_expiries.'.$field) ? 'has-error' : '' }}">
                                             <label class="{{ $required ? 'required' : '' }}" for="{{ $field }}">{{ $label }}</label>
                                             <input class="form-control date" type="text" name="document_expiries[{{ $field }}]" id="{{ $field }}" value="{{ old('document_expiries.'.$field, data_get($defaults, 'document_expiries.'.$field)) }}" {{ $required ? 'required' : '' }}>
                                             @if($errors->has('document_expiries.'.$field))
@@ -96,6 +100,7 @@
                                 Gerar e arquivar contrato
                             </button>
                         </div>
+                    @include('admin.drivers.partials.dateControls')
                     </form>
                 </div>
             </div>

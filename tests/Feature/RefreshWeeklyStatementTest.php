@@ -59,6 +59,33 @@ class RefreshWeeklyStatementTest extends TestCase
         $this->postJson(self::URL,self::INPUT)->assertUnprocessable();
     }
 
+    public function test_charge_groups_enforce_direction_value_week_and_company(): void
+    {
+        DB::unprepared(<<<'SQL'
+            ALTER TABLE tvde_weeks ADD COLUMN end_date DATE;
+            UPDATE tvde_weeks SET end_date='2026-12-27';
+            CREATE TABLE adjustments(id INTEGER PRIMARY KEY, category TEXT, name TEXT, type TEXT, amount REAL, company_id INTEGER,
+                start_date DATE, end_date DATE, fleet_management INTEGER, company_expense INTEGER, affects_vehicle_profitability INTEGER,
+                created_at DATETIME, updated_at DATETIME, deleted_at DATETIME);
+            CREATE TABLE adjustment_driver(adjustment_id INTEGER, driver_id INTEGER);
+            INSERT INTO drivers VALUES (2,2,NULL);
+        SQL);
+        $url = '/admin/driver-charges';
+        $wash = ['driver_id'=>1,'week_id'=>1,'category'=>'lavagens_bonificadas','washes'=>10];
+        $this->postJson($url,['driver_id'=>2]+$wash)->assertNotFound();
+        $this->postJson($url,['washes'=>6]+$wash)->assertUnprocessable();
+        $this->postJson($url,$wash)->assertRedirect();
+        $this->postJson($url,$wash)->assertUnprocessable();
+        $this->assertDatabaseHas('adjustments',['amount'=>10,'type'=>'refund','end_date'=>'2026-12-27']);
+        $return = ['driver_id'=>1,'week_id'=>1,'category'=>'devolucao_antecipada','amount'=>1];
+        $this->postJson($url,$return)->assertRedirect();
+        $this->assertDatabaseHas('adjustments',['amount'=>200,'type'=>'deduct','start_date'=>'2026-12-21']);
+        DB::table('receipts')->insert(['driver_id'=>1,'tvde_week_id'=>1,'paid'=>1]);
+        $this->deleteJson('/admin/adjustments/1')->assertUnprocessable();
+        $this->postJson($url,$return)->assertUnprocessable();
+        $this->assertDatabaseCount('adjustment_driver',2);
+    }
+
     public function test_pop_and_paid_guards(): void
     {
         $url = '/admin/tvde-activities/pop';

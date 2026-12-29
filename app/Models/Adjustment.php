@@ -23,6 +23,11 @@ class Adjustment extends Model
     public const CATEGORY_COMPANY_ENERGY = 'energia_paga_empresa';
     public const CATEGORY_EXCESS_KILOMETERS = 'quilometros_excedentes';
 
+    public const DRIVER_GROUPS = [
+        'lavagens_bonificadas'=>'Lavagens bonificadas',
+        'devolucao_antecipada'=>'Devolução antecipada',
+    ];
+
     public const TYPE_RADIO = [
         'deduct' => 'Deduct',
         'refund' => 'Refund',
@@ -97,7 +102,7 @@ class Adjustment extends Model
     {
         $category = $this->attributes['category'] ?? self::CATEGORY_GENERAL;
 
-        return self::CATEGORY_SELECT[$category] ?? self::CATEGORY_SELECT[self::CATEGORY_GENERAL];
+        return self::DRIVER_GROUPS[$category] ?? self::CATEGORY_SELECT[$category] ?? self::CATEGORY_SELECT[self::CATEGORY_GENERAL];
     }
 
     public function drivers()

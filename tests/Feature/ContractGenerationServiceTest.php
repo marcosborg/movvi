@@ -410,6 +410,41 @@ class ContractGenerationServiceTest extends TestCase
         return app(\App\Http\Controllers\Admin\DriverController::class)->store($request);
     }
 
+    public function test_residence_and_passport_use_the_selected_expiry_and_keep_older_dates(): void
+    {
+        $data = $this->registrationData();
+        unset($data['contract_defaults']['identification_type'], $data['citizen_card_expires_at']);
+        $data['identity_type'] = 'TR';
+        $data['residence_permit_expires_at'] = '2031-12-23';
+        $this->register($data + ['generate_contract'=>1]);
+        $driver = Driver::firstOrFail();
+        $snapshot = \App\Models\AdminContract::firstOrFail()->data_snapshot;
+        $this->assertSame('Título de residência', $snapshot['driver.identification_type']);
+        $this->assertSame('2031-12-23', $snapshot['documents.citizen_card_expires_at']);
+        \App\Models\Document::create(['driver_id'=>$driver->id, 'passport_expires_at'=>'2032-05-07']);
+        $document = \App\Models\Document::forDriverForm($driver->id);
+        $this->assertSame('2032-05-07', $document->passport_expires_at);
+        $this->assertSame('2031-12-23', $document->residence_permit_expires_at);
+        $this->assertSame('2030-01-01', $document->driving_license_expires_at);
+        $values = app(\App\Services\Contracts\ContractTemplateRenderer::class)->values(
+            $driver, new \App\Models\AdminContract(['generated_at'=>now()]), null, ['identification_type'=>'PASS']);
+        $this->assertSame('Passaporte', $values['driver.identification_type']);
+        $this->assertSame('2032-05-07', $values['documents.citizen_card_expires_at']);
+    }
+
+    public function test_dates_are_normalized_before_validation_and_wrong_document_is_rejected(): void
+    {
+        $request = new class extends \App\Http\Requests\StoreDriverRequest {
+            public function normalizeDates() { $this->prepareForValidation(); }
+        };
+        $request->merge(['identity_type'=>'PASS','birth_date'=>'12/31/1985','passport_expires_at'=>'02/30/2030']);
+        $request->normalizeDates();
+        $this->assertSame('1985-12-31', $request->birth_date);
+        $validator = validator($request->all(), $request->rules());
+        $this->assertTrue($validator->errors()->has('passport_expires_at'));
+        $this->assertFalse($validator->errors()->has('citizen_card_expires_at'));
+    }
+
     public function test_registration_can_generate_a_printable_contract_or_only_save_defaults(): void
     {
         $data = $this->registrationData();

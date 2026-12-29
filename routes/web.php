@@ -470,6 +470,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'mi
     Route::delete('adjustments/destroy', 'AdjustmentController@massDestroy')->name('adjustments.massDestroy');
     Route::post('adjustments/parse-csv-import', 'AdjustmentController@parseCsvImport')->name('adjustments.parseCsvImport');
     Route::post('adjustments/process-csv-import', 'AdjustmentController@processCsvImport')->name('adjustments.processCsvImport');
+    Route::get('driver-charges', 'DriverChargeController@create')->name('driver-charges.create');
+    Route::post('driver-charges', 'DriverChargeController@store')->name('driver-charges.store');
     Route::resource('adjustments', 'AdjustmentController');
 
     // Company Expense

@@ -9,6 +9,8 @@ use Illuminate\Http\Response;
 
 class StoreAdminContractRequest extends FormRequest
 {
+    use NormalizesDriverDates;
+
     public function authorize()
     {
         return Gate::allows('admin_contract_create');
@@ -50,7 +52,7 @@ class StoreAdminContractRequest extends FormRequest
             ],
             'identification_type' => [
                 'required',
-                'in:CC,BI',
+                'in:CC,BI,TR,PASS',
             ],
             'vehicle_year' => [
                 'required',
@@ -59,7 +61,7 @@ class StoreAdminContractRequest extends FormRequest
                 'max:' . (now()->year + 1),
             ],
             'document_expiries.citizen_card_expires_at' => [
-                'required',
+                'required_if:identification_type,CC,BI', 'nullable',
                 'date_format:' . config('panel.date_format'),
             ],
             'document_expiries.tvde_driver_certificate_expires_at' => [
@@ -71,11 +73,11 @@ class StoreAdminContractRequest extends FormRequest
                 'date_format:' . config('panel.date_format'),
             ],
             'document_expiries.passport_expires_at' => [
-                'nullable',
+                'required_if:identification_type,PASS', 'nullable',
                 'date_format:' . config('panel.date_format'),
             ],
             'document_expiries.residence_permit_expires_at' => [
-                'nullable',
+                'required_if:identification_type,TR', 'nullable',
                 'date_format:' . config('panel.date_format'),
             ],
         ];

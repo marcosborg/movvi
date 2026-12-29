@@ -2,6 +2,9 @@
 @section('content')
 <div class="content">
     @can('adjustment_create')
+        <p><a class="btn btn-primary" href="{{ route('admin.driver-charges.create') }}">Despesas e bonificações do motorista</a></p>
+    @endcan
+    @can('adjustment_create')
         <div style="margin-bottom: 10px;" class="row">
             <div class="col-lg-6">
                 <a class="btn btn-success" href="{{ route('admin.adjustments.create') }}">

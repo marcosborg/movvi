@@ -317,7 +317,8 @@ trait Reports
                 $weekStart->toDateString(),
                 $percent_percent,
                 (float) $driver->weekly_km,
-                (string) $driver->name
+                (string) $driver->name,
+                (int) $driver->id
             );
 
             // Expenses (rent, fuel, Via Verde, fleet fees and excess km) are deducted after company percentage.

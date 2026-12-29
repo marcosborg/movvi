@@ -83,6 +83,7 @@ class UpdateDriverRequest extends FormRequest
             ],
             'birth_date' => ['required', 'date_format:Y-m-d', 'before:today'],
             'citizen_card_expires_at' => [
+                'required_if:identity_type,CC,BI',
                 'date_format:' . config('panel.date_format'),
                 'nullable',
             ],
