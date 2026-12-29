@@ -64,6 +64,11 @@
                                 <td>{{ number_format($bolt_gross, 2) }}€</td>
                                 <td>{{ number_format($bolt_net, 2) }}€</td>
                             </tr>
+                            @if(($pop_net ?? 0) > 0)<tr>
+                                <th>POP</th>
+                                <td>{{ number_format($pop_gross, 2) }}€</td>
+                                <td>{{ number_format($pop_net, 2) }}€</td>
+                            </tr>@endif
                             <tr>
                                 <th>Totais</th>
                                 <td>{{ number_format($total_gross, 2) }}€</td>

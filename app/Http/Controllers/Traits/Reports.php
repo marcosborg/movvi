@@ -174,8 +174,12 @@ trait Reports
                 'bolt_referral_bonus' => $bolt_referral_bonus,
             ]);
 
-            $gross_total = $uber_gross + $bolt_gross;
-            $net_total = $uber_net + $bolt_net;
+            $pop = $activities->get($driver->id.':pop', collect());
+            $popNet = (float) $pop->sum('net');
+            $popGross = (float) $pop->sum('gross');
+            $popTips = (float) $pop->sum('tips');
+            $gross_total = $uber_gross + $bolt_gross + $popGross;
+            $net_total = $uber_net + $bolt_net + $popNet;
 
             // ---------- FUEL ----------
             $fuel_transactions = 0.0;
@@ -291,7 +295,7 @@ trait Reports
             // =======================
             // DRIVER PAYOUT (NET - TIPS - IVA 6% - COMPANY % - EXPENSES + ADJUSTMENTS + TIPS)
             // =======================
-            $tips_total = $uber_tips + $bolt_tips;
+            $tips_total = $uber_tips + $bolt_tips + $popTips;
             $referral_bonus_total = $uber_referral_bonus + $bolt_referral_bonus;
 
             // Base from platforms excludes tips and fuel (tips are passed through in full at the end).
@@ -346,6 +350,7 @@ trait Reports
             $earnings = collect([
                 'uber' => $uber,
                 'bolt' => $bolt,
+                'pop' => ['pop_net'=>$popNet, 'pop_gross'=>$popGross, 'pop_tips'=>$popTips],
                 'total_gross' => $gross_total,
                 'total_net' => $net_total,
 
@@ -516,6 +521,11 @@ trait Reports
             ])->first();
 
             $driver->current_account = (bool) $current_account;
+            $driver->stored_week_value = $current_balance?->value;
+            $driver->saved_bolt_net = data_get(json_decode($current_account?->data ?? '{}', true), 'bolt.bolt_net');
+            $driver->statement_changed = $current_account && $current_balance
+                && round($current_balance->value, 2) !== round($final_total, 2)
+                && !$current_balance->manual_status && !$receiptsByDriver->has($driver->id);
 
             $driver->balance_manual_status = $current_balance?->manual_status;
             $driver->balance_manual_status_label = $current_balance?->manual_status_label;
@@ -530,6 +540,7 @@ trait Reports
             'gross_bolt' => array_sum($gross_bolt),
             'net_uber' => array_sum($net_uber),
             'net_bolt' => array_sum($net_bolt),
+            'net_pop' => $drivers->sum(fn ($row) => data_get($row, 'earnings.pop.pop_net', 0)),
 
             'total_operators' => array_sum($total_operators),
             'total_net_operators' => array_sum($total_net_operators),
@@ -631,13 +642,19 @@ trait Reports
             }
         }
 
+        $popOperator = \App\Models\TvdeOperator::where('name', 'POP')->value('id');
+        if ($popOperator) {
+            foreach ($ids as $id) {
+                $owners[$popOperator]['pop-'.$id] = $id;
+            }
+        }
         $activities = collect();
         $withActivity = [];
         foreach (TvdeActivity::where('company_id', $companyId)->where('tvde_week_id', $weekId)
-            ->whereIn('tvde_operator_id', [1, 2])->get() as $entry) {
+            ->whereIn('tvde_operator_id', array_filter([1, 2, $popOperator]))->get() as $entry) {
             $driverId = $owners[$entry->tvde_operator_id][$code($entry->driver_code)] ?? null;
             if ($driverId !== null) {
-                $key = $driverId.':'.$entry->tvde_operator_id;
+                $key = $driverId.':'.($entry->tvde_operator_id == $popOperator ? 'pop' : $entry->tvde_operator_id);
                 $bucket = $activities->get($key, collect());
                 $activities->put($key, $bucket->push($entry));
                 $withActivity[$driverId] = true;

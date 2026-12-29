@@ -434,6 +434,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'mi
     Route::delete('tvde-activities/destroy', 'TvdeActivityController@massDestroy')->name('tvde-activities.massDestroy');
     Route::post('tvde-activities/parse-csv-import', 'TvdeActivityController@parseCsvImport')->name('tvde-activities.parseCsvImport');
     Route::post('tvde-activities/process-csv-import', 'TvdeActivityController@processCsvImport')->name('tvde-activities.processCsvImport');
+    Route::post('tvde-activities/pop', 'TvdeActivityController@storePop')->name('tvde-activities.pop');
     Route::post('tvde-activities/upload-platform-csv', 'TvdeActivityController@uploadPlatformCsv')->name('tvde-activities.uploadPlatformCsv');
     Route::resource('tvde-activities', 'TvdeActivityController');
     Route::post('tvde-activities/delete-filter', 'TvdeActivityController@deleteFilter');
@@ -493,6 +494,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'mi
         Route::post('upload-mileage', 'CompanyReportController@uploadMileage')->name('company-reports.upload-mileage');
         Route::post('delete-mileage', 'CompanyReportController@deleteMileage')->name('company-reports.delete-mileage');
         Route::post('validate-data', 'CompanyReportController@validateData');
+        Route::post('refresh-statement', 'CompanyReportController@refreshStatement')->name('company-reports.refresh');
         Route::post('revalidate-data', 'CompanyReportController@revalidateData');
         Route::get('delete-data/{tvde_week_id}/{driver_id}', 'CompanyReportController@deleteData')->name('company-reports.delete-data');
         Route::get('driver-report-all-weeks/{driver_id?}/{state_id?}', 'CompanyReportController@driverReportAllWeeks')->name('company-reports.driver-report-all-weeks');

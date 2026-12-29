@@ -152,6 +152,9 @@
                 <a href="/admin/financial-statements/week/{{ $tvde_week->id }}" class="btn btn-default {{ $tvde_week->id == $tvde_week_id ? 'disabled selected' : '' }}">Semana {{ $tvde_week->display_number ?? $tvde_week->number }}/{{ $tvde_week->display_year ?? '-' }} · {{ \Carbon\Carbon::parse($tvde_week->start_date)->format('d/m') }} a {{ \Carbon\Carbon::parse($tvde_week->end_date)->format('d/m') }}</a>
             @endforeach
         </div>
+        @can('tvde_activity_create')
+            <a class="btn btn-success btn-sm" href="{{ route('admin.tvde-activities.index') }}#ganhos-pop">Ganhos POP</a>
+        @endcan
         @include('admin.partials.weekQuickSelect', ['tvde_weeks' => $tvde_weeks, 'tvde_week_id' => $tvde_week_id])
         <div style="margin-top:10px;"><a class="btn btn-default" href="{{ route('admin.company-reports.driver-receipt-compliance', ['tvde_week_id' => $tvde_week_id]) }}">Recibos dos motoristas ativos</a></div>
 
@@ -403,6 +406,7 @@
                             <th style="text-align: right; background: #eeeeee; display: none;">Bruto operadores</th>
                             <th style="text-align: right;">Líquido Uber</th>
                             <th style="text-align: right;">Líquido Bolt</th>
+                            @if($totals['net_pop'] > 0)<th>Líquido POP</th>@endif
                             <th style="text-align: right;">KM</th>
                             <th style="text-align: right;">KM excedidos</th>
                             <th style="text-align: right;">€/km</th>
@@ -442,6 +446,7 @@
                                     <td style="text-align: right; background: #eeeeee; display: none;">{{ number_format($driver->earnings['total_gross'] ?? 0, 2) }} <small>€</small></td>
                                     <td style="text-align: right">{{ number_format($driver->earnings['uber']['uber_net'] ?? 0, 2) }}<small> €</small></td>
                                     <td style="text-align: right">{{ number_format($driver->earnings['bolt']['bolt_net'] ?? 0, 2) }} <small>€</small></td>
+                            @if($totals['net_pop'] > 0)<td>{{ number_format($driver->earnings['pop']['pop_net'], 2) }} €</td>@endif
                                     <td style="text-align: right">{{ number_format($driver->weekly_km ?? 0, 1) }} <small>km</small></td>
                                     <td style="text-align: right">
                                         {{ number_format($driver->earnings['excess_km'] ?? 0, 1) }} <small>km</small>
@@ -486,6 +491,19 @@
                                         @else
                                             <span class="label label-default">Por definir</span>
                                         @endif
+                                        @if($driver->statement_changed)
+                                            <div class="text-danger">Validado {{ number_format($driver->stored_week_value, 2) }} € · Bolt {{ number_format($driver->saved_bolt_net ?? 0, 2) }} €</div>
+                                            @if(auth()->user()->hasRole('Admin'))
+                                                <form method="post" action="{{ route('admin.company-reports.refresh') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="driver_id" value="{{ $driver->id }}">
+                                                    <input type="hidden" name="week_id" value="{{ $tvde_week_id }}">
+                                                    <input type="hidden" name="before" value="{{ $driver->stored_week_value }}">
+                                                    <input type="hidden" name="after" value="{{ round($driver->total, 2) }}">
+                                                    <button type="submit" class="btn btn-warning btn-xs">Revalidar por {{ number_format($driver->total, 2) }} €</button>
+                                                </form>
+                                            @endif
+                                        @endif
                                         @if($driver->balance_record_id && !$driver->paid_week_locked)
                                             <br><a class="btn btn-xs btn-info" href="{{ route('admin.drivers-balances.edit', $driver->balance_record_id) }}" target="_blank" style="margin-top: 4px;">Editar</a>
                                         @endif
@@ -515,6 +533,7 @@
                             <th style="text-align: right; background: #eeeeee; display: none;">{{ number_format($totals['total_operators'], 2) }} <small>&euro;</small></th>
                             <th style="text-align: right;">{{ number_format($totals['net_uber'], 2) }} <small>&euro;</small></th>
                             <th style="text-align: right;">{{ number_format($totals['net_bolt'], 2) }} <small>&euro;</small></th>
+                            @if($totals['net_pop'] > 0)<th>{{ number_format($totals['net_pop'], 2) }} €</th>@endif
                             <th style="text-align: right;">{{ number_format($totals['total_weekly_km'] ?? 0, 1) }} <small>km</small></th>
                             <th style="text-align: right;">{{ number_format($totals['total_excess_km'] ?? 0, 1) }} <small>km</small><br>-{{ number_format($totals['total_excess_km_charge'] ?? 0, 2) }} <small>€</small></th>
                             <th style="text-align: right;">{{ number_format($totals['total_earnings_per_km'] ?? 0, 3) }} <small>&euro;/km</small></th>

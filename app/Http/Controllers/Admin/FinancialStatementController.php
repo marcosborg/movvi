@@ -103,6 +103,8 @@ class FinancialStatementController extends Controller
             'uber_gross' => data_get($results, 'uber.uber_gross', 0),
             'bolt_gross' => data_get($results, 'bolt.bolt_gross', 0),
             'uber_net' => data_get($results, 'uber.uber_net', 0),
+            'pop_net' => data_get($results, 'pop.pop_net', 0),
+            'pop_gross' => data_get($results, 'pop.pop_gross', 0),
             'bolt_net' => data_get($results, 'bolt.bolt_net', 0),
             'total_gross' => isset($results) ? $results->total_gross : 0,
             'total_net' => isset($results) ? $results->total_net : 0,

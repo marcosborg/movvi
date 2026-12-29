@@ -24,6 +24,41 @@
                     <button type="button" class="btn btn-info js-platform-upload" data-platform="uber" style="flex: 0 0 auto;" {{ !$activeCompany ? 'disabled' : '' }}>UBER</button>
                     <button type="button" class="btn btn-primary js-platform-upload" data-platform="bolt" style="flex: 0 0 auto;" {{ !$activeCompany ? 'disabled' : '' }}>BOLT</button>
                 </form>
+                @if($activeCompany)
+                    <details id="ganhos-pop" style="margin-top:12px" @if($errors->any()) open @endif>
+                        <summary class="btn btn-success">Ganhos POP</summary>
+                        <form method="post" action="{{ route('admin.tvde-activities.pop') }}" style="padding:12px">
+                            @csrf
+                            <p>Indique o total semanal do motorista segundo o detalhe POP. O líquido inclui as gorjetas. Um comprovativo bancário por si só não identifica as viagens.</p>
+                            @foreach($errors->all() as $error)<p class="text-danger">{{ $error }}</p>@endforeach
+                            <label>Semana
+                                <select name="tvde_week_id" class="form-control" required>
+                                    <option value="">Escolher</option>
+                                    @foreach($tvde_weeks->sortByDesc('start_date') as $week)
+                                        <option value="{{ $week->id }}" @selected(old('tvde_week_id', session('tvde_week_id')) == $week->id)>{{ $week->start_date }} a {{ $week->end_date }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label>Motorista
+                                <select name="driver_id" class="form-control select2" required>
+                                    <option value="">Escolher</option>
+                                    @foreach($popDrivers as $id=>$name)
+                                        <option value="{{ $id }}" @selected(old('driver_id') == $id)>{{ $name }} (#{{ $id }})</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            @foreach(['gross'=>'Bruto', 'net'=>'Líquido', 'tips'=>'Gorjetas'] as $field=>$label)
+                                <label>{{ $label }} (€)
+                                    <input type="number" step="0.01" min="0" name="{{ $field }}" class="form-control" required value="{{ old($field, $field === 'tips' ? 0 : '') }}">
+                                </label>
+                            @endforeach
+                            <button class="btn btn-primary" type="submit">Guardar ganhos POP</button>
+                        </form>
+                    </details>
+                @else
+                    <p>Ganhos POP · selecione a empresa no topo para lançar os ganhos.</p>
+                @endif
+
                 <form action="/admin/tvde-activities/delete-filter" method="post" style="margin-top: 10px;">
                 @csrf
                 <select name="week_filter" class="select2" style="max-width: 200px;">

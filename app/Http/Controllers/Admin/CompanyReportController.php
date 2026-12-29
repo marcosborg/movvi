@@ -313,6 +313,59 @@ class CompanyReportController extends Controller
         return response()->json(['validated_count' => count($request->input('data'))]);
     }
 
+    public function refreshStatement(Request $request)
+    {
+        Gate::authorize('company_report_access');
+        abort_unless($request->user()->hasRole('Admin'), 403);
+        $data = $request->validate([
+            'driver_id'=>'required|integer|min:1', 'week_id'=>'required|integer|min:1',
+            'before'=>'required|numeric', 'after'=>'required|numeric',
+        ]);
+        $company = (int) session('company_id');
+        $weekId = (int) $data['week_id'];
+        $driverId = (int) $data['driver_id'];
+        abort_unless($company && $weekId === (int) session('tvde_week_id'), 409);
+        DB::transaction(function () use ($company, $weekId, $driverId, $data) {
+            PaidDriverWeek::assertOpen($driverId, $weekId);
+            Driver::where('company_id', $company)->findOrFail($driverId);
+            $week = TvdeWeek::findOrFail($weekId);
+            $scope = ['driver_id'=>$driverId, 'tvde_week_id'=>$weekId];
+            $account = CurrentAccount::where($scope)->lockForUpdate()->sole();
+            $balance = DriversBalance::where($scope)->lockForUpdate()->sole();
+            $old = json_decode($account->data, true, 512, JSON_THROW_ON_ERROR);
+            $guard = function ($condition) {
+                if (!$condition) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'balance'=>'Revalidação bloqueada. Confira recibos, saldos posteriores, alterações manuais e valores atuais.',
+                    ]);
+                }
+            };
+            $guard(!$balance->manual_status && !\App\Models\Receipt::where($scope)->exists());
+            $guard(!DriversBalance::where('driver_id', $driverId)->whereHas('tvde_week',
+                fn ($q) => $q->where('start_date', '>', $week->getRawOriginal('start_date')))->exists());
+            $previous = $this->previousDriverBalanceBeforeWeek($driverId, $week)?->new_balance ?? 0;
+            $driver = $this->getWeekReport($company, $weekId)['drivers']->firstWhere('id', $driverId);
+            $guard($driver && is_numeric($old['total'] ?? $old['driver_total'] ?? null));
+            $new = $this->buildCurrentAccountPayload(['earnings'=>$driver->earnings, 'total'=>$driver->total]);
+            $target = round($new['total'], 2);
+            $guard(round($balance->last_balance, 2) === round($previous, 2)
+                && round($balance->value, 2) === round($old['total'] ?? $old['driver_total'], 2)
+                && round($balance->new_balance, 2) === round($balance->last_balance + $balance->value, 2)
+                && round($balance->value, 2) === round($data['before'], 2)
+                && $target === round($data['after'], 2) && $target !== round($balance->value, 2));
+            $new['revalidations'] = $old['revalidations'] ?? [];
+            $new['revalidations'][] = ['user_id'=>auth()->id(), 'at'=>now()->toIso8601String(),
+                'from'=>$balance->value, 'to'=>$target, 'previous_bolt'=>data_get($old, 'bolt.bolt_net')];
+            $account->data = json_encode($new, JSON_THROW_ON_ERROR);
+            $account->saveOrFail();
+            $balance->value = $target;
+            $balance->new_balance = round($balance->last_balance + $target, 2);
+            $balance->saveOrFail();
+        });
+
+        return back()->with('message', 'Extrato e saldo atualizados.');
+    }
+
     public function revalidateData(Request $request)
     {
         $validated = $request->validate([

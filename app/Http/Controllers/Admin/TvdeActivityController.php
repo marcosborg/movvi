@@ -98,7 +98,8 @@ class TvdeActivityController extends Controller
         $activeCompanyId = $this->resolveCompanyId();
         $activeCompany = $activeCompanyId ? Company::find($activeCompanyId) : null;
 
-        return view('admin.tvdeActivities.index', compact('tvde_weeks', 'companies', 'activeCompany'));
+        $popDrivers = $activeCompany ? Driver::where('company_id', $activeCompanyId)->orderBy('name')->pluck('name', 'id') : collect();
+        return view('admin.tvdeActivities.index', compact('tvde_weeks', 'companies', 'activeCompany', 'popDrivers'));
     }
 
     public function create()
@@ -199,6 +200,33 @@ class TvdeActivityController extends Controller
         $tvde_activities->delete();
 
         return redirect()->back()->with('message', 'Eliminado com sucesso');
+    }
+
+    public function storePop(Request $request)
+    {
+        Gate::authorize('tvde_activity_create');
+        $company = $this->resolveCompanyId();
+        abort_unless($company && ($request->user()->hasRole('Admin')
+            || $request->user()->company?->id == $company
+            || $request->user()->driver()->where('company_id', $company)->exists()), 403);
+        $data = $request->validate([
+            'driver_id'=>'required|integer|min:1', 'tvde_week_id'=>'required|integer|min:1',
+            'gross'=>['required','numeric','min:0','regex:/^\d{1,7}(\.\d{1,2})?$/D'],
+            'net'=>['required','numeric','gt:0','regex:/^\d{1,7}(\.\d{1,2})?$/D'],
+            'tips'=>['required','numeric','min:0','lte:net','regex:/^\d{1,7}(\.\d{1,2})?$/D'],
+        ]);
+        DB::transaction(function () use ($data, $company) {
+            $week = TvdeWeek::findOrFail($data['tvde_week_id']);
+            $driver = Driver::where('company_id', $company)->lockForUpdate()->findOrFail($data['driver_id']);
+            \App\Services\PaidDriverWeek::assertOpen($driver->id, $week->id);
+            $key = ['tvde_operator_id'=>TvdeOperator::where('name', 'POP')->sole()->id,
+                'tvde_week_id'=>$week->id, 'company_id'=>$company, 'driver_code'=>'POP-'.$driver->id];
+            if (TvdeActivity::where($key)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['pop'=>'Já existe um lançamento POP deste motorista nesta semana. Confira a atividade existente.']);
+            }
+            TvdeActivity::create($key + ['gross'=>$data['gross'], 'net'=>$data['net'], 'tips'=>$data['tips']]);
+        });
+        return back()->with('message', 'Ganhos POP registados. Confira a semana no relatório e revalide o extrato se necessário.');
     }
 
     public function uploadPlatformCsv(Request $request)

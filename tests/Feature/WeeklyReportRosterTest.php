@@ -16,6 +16,7 @@ class WeeklyReportRosterTest extends TestCase
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:',
             'database.connections.sqlite.url' => null]);
         DB::purge('sqlite');
+        DB::unprepared("CREATE TABLE tvde_operators (id INTEGER PRIMARY KEY, name TEXT, deleted_at DATETIME); INSERT INTO tvde_operators VALUES (7,'POP',NULL);");
         Schema::create('drivers', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -62,6 +63,7 @@ class WeeklyReportRosterTest extends TestCase
         DB::table('tvde_activities')->insert([
             ['company_id' => 1, 'tvde_week_id' => 52, 'tvde_operator_id' => 1, 'driver_code' => 'shared', 'net' => 100],
             ['company_id' => 1, 'tvde_week_id' => 52, 'tvde_operator_id' => 2, 'driver_code' => 'bolt-3', 'net' => 75],
+            ['company_id' => 1, 'tvde_week_id' => 52, 'tvde_operator_id' => 7, 'driver_code' => 'POP-3', 'net' => 10.61],
             ['company_id' => 2, 'tvde_week_id' => 52, 'tvde_operator_id' => 1, 'driver_code' => 'shared', 'net' => 1000],
         ]);
         $report = new class {
@@ -71,6 +73,7 @@ class WeeklyReportRosterTest extends TestCase
         $this->assertEqualsCanonicalizing([1, 2, 3], $drivers->pluck('id')->all());
         $this->assertFalse($activities->has('1:1'));
         $this->assertEquals(100, $activities->get('2:1')->sum('net'));
+        $this->assertEquals(10.61, $activities->get('3:pop')->sum('net'));
         $this->assertEquals(75, $activities->get('3:2')->sum('net'));
         [$nextWeekDrivers] = $report->weeklyReportRoster(1, 53, Carbon::parse('2025-12-29'), Carbon::parse('2026-01-04')->endOfDay());
         $this->assertSame([1], $nextWeekDrivers->pluck('id')->all());

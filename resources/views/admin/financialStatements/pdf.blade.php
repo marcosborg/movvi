@@ -110,6 +110,11 @@
                                 <td style="text-align: right;">{{ number_format($statement_bolt_gross, 2) }}€</td>
                                 <td style="text-align: right;" colspan="2">{{ number_format($statement_bolt_net, 2) }}€</td>
                             </tr>
+                            @if(data_get($statement_results, "pop.pop_net", 0) > 0)<tr>
+                                <th style="text-align: left;">POP</th>
+                                <td style="text-align: right;">{{ number_format(data_get($statement_results, "pop.pop_gross", 0), 2) }}€</td>
+                                <td style="text-align: right;" colspan="2">{{ number_format(data_get($statement_results, "pop.pop_net", 0), 2) }}€</td>
+                            </tr>@endif
                             <tr>
                                 <th style="text-align: left;">Totais</th>
                                 <td style="text-align: right;">{{ number_format($statement_total_gross, 2) }}€</td>
