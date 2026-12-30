@@ -57,7 +57,7 @@
                 </div>
                 <div id="preview-content"></div>
             </dialog>
-            <script type="module" src="{{ asset('withholding/report.js') }}"></script>
+            <script type="module" src="{{ asset('withholding/report.js?v=2') }}"></script>
         @endif
     @endif
 </div>
