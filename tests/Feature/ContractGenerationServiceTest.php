@@ -510,4 +510,47 @@ class ContractGenerationServiceTest extends TestCase
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         $this->register(['generate_contract' => 1] + $data, false);
     }
+
+    public function test_registration_and_contract_accept_mixed_dates_from_ticket_110(): void
+    {
+        $this->withoutMiddleware();
+        \Gate::before(fn (?\App\Models\User $user) => true);
+        $data = $this->registrationData();
+        $data['driving_license_issued_at'] = '06/28/2023';
+        $data['driving_license_expires_at'] = '2037/05/24';
+        $data['tvde_driver_certificate_expires_at'] = '2028/06/26';
+        $data['identity_type'] = 'BI';
+        $data['signed_at'] = '12/30/2026';
+        $data['birth_date'] = '03/04/1985';
+        $this->post('/admin/drivers', ['generate_contract'=>1] + $data)
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $driver = Driver::firstOrFail();
+        $this->assertSame('1985-03-04', $driver->getRawOriginal('birth_date'));
+        $this->assertSame('2023-06-28', $driver->getRawOriginal('driving_license_issued_at'));
+        $this->assertSame('2037-05-24', Document::firstOrFail()->driving_license_expires_at);
+        $contract = \App\Models\AdminContract::firstOrFail();
+        $this->assertSame('2028-06-26', $contract->data_snapshot['documents.tvde_certificate_expires_at']);
+        $this->assertSame('2026-12-30', $contract->signed_at);
+        $this->post('/admin/admin-contracts', [
+            'driver_id'=>$driver->id, 'vehicle_year'=>2024, 'identification_type'=>'BI',
+            'signed_at'=>'2026/12/31', 'weekly_cedencia'=>210,
+            'document_expiries'=>['citizen_card_expires_at'=>'2031-02-01',
+                'driving_license_expires_at'=>'05/24/2037', 'tvde_driver_certificate_expires_at'=>'26/06/2028'],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseCount('admin_contracts', 2);
+        $this->assertSame('2026-12-31', \App\Models\AdminContract::latest('id')->first()->signed_at);
+    }
+
+    public function test_invalid_dates_are_rejected_without_saving_a_driver_or_contract(): void
+    {
+        $this->withoutMiddleware();
+        \Gate::before(fn (?\App\Models\User $user) => true);
+        $data = $this->registrationData();
+        $this->post('/admin/drivers', [
+            'generate_contract'=>1, 'driving_license_expires_at'=>'2037/02/29',
+            'tvde_driver_certificate_expires_at'=>'31/04/2028',
+        ] + $data)->assertSessionHasErrors(['driving_license_expires_at','tvde_driver_certificate_expires_at']);
+        $this->assertDatabaseCount('drivers', 0);
+        $this->assertDatabaseCount('admin_contracts', 0);
+    }
 }

@@ -9,6 +9,8 @@ use Illuminate\Http\Response;
 
 class UpdateAdminContractRequest extends FormRequest
 {
+    use NormalizesDriverDates;
+
     public function authorize()
     {
         return Gate::allows('admin_contract_edit');

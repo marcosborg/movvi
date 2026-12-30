@@ -58,6 +58,7 @@
                                 {{ trans('global.save') }}
                             </button>
                         </div>
+                    @include('admin.drivers.partials.dateControls')
                     </form>
                 </div>
             </div>
