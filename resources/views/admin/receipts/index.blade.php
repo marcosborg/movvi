@@ -1,6 +1,9 @@
 @extends('layouts.admin')
 @section('content')
 <div class="content">
+    @if(auth()->user()->hasRole('Admin') || auth()->user()->hasRole('Empresas Associadas'))
+        <p><a class="btn btn-primary" href="{{ route('admin.receipts.withholding') }}">Retenção na fonte</a></p>
+    @endif
     @can('receipt_create')
     <div style="margin-bottom: 10px;" class="row">
         <div class="col-lg-12">
@@ -42,7 +45,7 @@
                                     IVA
                                 </th>
                                 <th>
-                                    RF
+                                    RF estimada (contrato)
                                 </th>
                                 <th>
                                     Saldo atual

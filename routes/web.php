@@ -294,6 +294,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'namespace' => 'Admin', 'mi
     Route::post('receipts/{receipt}/pay', 'ReceiptController@checkPay')->name('receipts.pay');
     Route::patch('receipts/{receipt}/verify', 'ReceiptController@checkVerified')->name('receipts.verify');
     Route::get('receipts/{receipt}/download', 'ReceiptController@download')->name('receipts.download');
+    Route::get('receipts/withholding', 'ReceiptWithholdingController')->name('receipts.withholding');
     Route::get('receipts/paid', 'ReceiptController@index');
     Route::resource('receipts', 'ReceiptController');
     Route::get('driver-alerts', 'DriverAlertController@index')->name('driver-alerts.index');

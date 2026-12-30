@@ -77,4 +77,30 @@ class ReceiptFilteringTest extends TestCase
         $this->receipts('/admin/receipts', 'Ana Silva')->assertJsonPath('recordsFiltered', 1)
             ->assertJsonPath('data.0.id', 4);
     }
+
+    public function test_withholding_report_lists_only_company_receipts_for_the_week(): void
+    {
+        DB::table('drivers')->where('id', 1)->update(['company_id' => 7]);
+        DB::table('drivers')->where('id', 2)->update(['company_id' => 8]);
+        $user = \Mockery::mock(\App\Models\User::class)->makePartial();
+        $user->shouldReceive('hasRole')->andReturnUsing(fn ($role) => $role === 'Empresas Associadas');
+        $user->setRelation('company', (new \App\Models\Company())->forceFill(['id'=>7]));
+        $this->actingAs($user)->withSession(['company_id'=>7]);
+        // Isolate report data from layout queries outside this fixture.
+        view()->composer('admin.receipts.withholding', function ($view) {
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(
+                response()->json($view->getData()['receipts']->pluck('id')->sort()->values())
+            );
+        });
+        $this->get('/admin/receipts/withholding')->assertOk()->assertExactJson([2,4]);
+        $this->get('/admin/receipts/withholding?week=1')->assertOk()->assertExactJson([1]);
+        $this->withSession(['company_id'=>8])->get('/admin/receipts/withholding')->assertForbidden();
+    }
+
+    public function test_driver_cannot_scan_company_receipts(): void
+    {
+        $user = \Mockery::mock(\App\Models\User::class)->makePartial();
+        $user->shouldReceive('hasRole')->andReturnFalse();
+        $this->actingAs($user)->get('/admin/receipts/withholding')->assertForbidden();
+    }
 }
