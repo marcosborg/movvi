@@ -23,8 +23,11 @@ class MyReceiptsController extends Controller
         abort_if(Gate::denies('my_receipt_access'), Response::HTTP_FORBIDDEN, '403 Forbidden');
 
         if (!session()->has('company_id')) {
-            $company_id = auth()->user()->company->id;
-            session()->put('company_id', $company_id);
+            $companyId = auth()->user()->company?->id;
+            abort_if(!$companyId && auth()->user()->hasRole('Empresas Associadas'), 403);
+            if ($companyId) {
+                session()->put('company_id', $companyId);
+            }
         }
 
         if ($request->ajax()) {

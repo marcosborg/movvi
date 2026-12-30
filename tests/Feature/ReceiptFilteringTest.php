@@ -103,4 +103,15 @@ class ReceiptFilteringTest extends TestCase
         $user->shouldReceive('hasRole')->andReturnFalse();
         $this->actingAs($user)->get('/admin/receipts/withholding')->assertForbidden();
     }
+
+    public function test_admin_can_open_my_receipts_before_selecting_a_company(): void
+    {
+        $user = \Mockery::mock(\App\Models\User::class)->makePartial();
+        $user->shouldReceive('hasRole')->andReturnUsing(fn ($role) => $role === 'Admin');
+        $user->setRelation('company', null);
+        $this->actingAs($user);
+        $view = app(\App\Http\Controllers\Admin\MyReceiptsController::class)->index(request());
+        $this->assertSame('admin.myReceipts.index', $view->name());
+        $this->assertFalse(session()->has('company_id'));
+    }
 }
