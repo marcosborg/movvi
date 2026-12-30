@@ -42,12 +42,21 @@
                             <td>#{{ $receipt->id }}</td>
                             <td>{{ $receipt->paid ? 'Pago' : ($receipt->verified ? 'Validado' : 'Por validar') }}</td>
                             <td data-value>{{ !$file ? 'Sem anexo' : ($file->mime_type === 'application/pdf' ? 'Por analisar' : 'Conferir imagem') }}</td>
-                            <td>@if($file)<a href="{{ route('admin.receipts.download', $receipt) }}">Descarregar original</a>@endif</td>
+                            <td>@if($file)
+                                <button type="button" class="btn btn-default btn-xs" data-preview>Ver</button>
+                                <a href="{{ route('admin.receipts.download', $receipt) }}">Descarregar original</a>@endif</td>
                         </tr>
                     @endforeach
                     </tbody>
                 </table>
             </div>
+            <dialog id="original" style="width:min(96vw,960px);max-height:92vh;padding:12px;border:1px solid #bbb">
+                <div style="position:sticky;top:0;background:white;padding:5px">
+                    <button class="btn btn-default" id="close-preview">Fechar</button>
+                    <strong id="preview-title"></strong>
+                </div>
+                <div id="preview-content"></div>
+            </dialog>
             <script type="module" src="{{ asset('withholding/report.js') }}"></script>
         @endif
     @endif
